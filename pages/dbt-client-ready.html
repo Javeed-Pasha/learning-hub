@@ -174,6 +174,25 @@ footer ol{columns:2;column-gap:32px}
 footer li{break-inside:avoid}
 @media(max-width:900px){.hgrid{grid-template-columns:minmax(0,1fr);grid-template-areas:'t' 'p' 'd'}.how{grid-template-columns:minmax(0,1fr)}.two{grid-template-columns:minmax(0,1fr)}footer ol{columns:1}}
 @media(max-width:600px){.hgrid{grid-template-areas:'t' 'd' 'p';gap:20px}.dag{height:330px}.lede{font-size:17px}pre{font-size:13px}}
+/* setup labs: OS switch, steps, expected output */
+.osbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:16px 0;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:15px}
+.osbar>span{color:var(--mute);margin-right:2px}
+@media(max-width:600px){.osbar>span{flex-basis:100%}}
+.osbtn{min-height:40px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--mute);font:500 14px Inter,sans-serif;cursor:pointer}
+.osbtn[aria-pressed=true]{border-color:var(--rose);color:var(--ink);background:color-mix(in srgb,var(--rose) 14%,transparent)}
+:root[data-os=win] .only-unix,:root:not([data-os=win]) .only-win{display:none}
+figure.code.out{background:color-mix(in srgb,var(--code) 50%,var(--bg));border-style:dashed}
+figure.code.out figcaption{color:#d9c8ec;min-height:34px}
+figure.code.out pre{color:#d8cadc}
+h3.part{margin-top:44px;padding-top:24px;border-top:1px dashed var(--line);font-size:23px}
+h4.step{font:600 17px/1.35 "Inter Tight",Inter,sans-serif;margin:30px 0 8px;display:flex;gap:10px;align-items:baseline;scroll-margin-top:20px}
+h4.step>b{flex:none;font:600 13px/1 "JetBrains Mono",ui-monospace,monospace;color:#2a0d18;background:var(--rose);border-radius:6px;padding:4px 7px}
+.jump{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}
+.jump a{display:inline-flex;align-items:center;min-height:40px;padding:6px 12px;border:1px solid var(--line);border-radius:99px;text-decoration:none;font-size:14px;color:var(--ink)}
+.jump a:hover{border-color:var(--rose)}
+.why{font-size:15px;color:var(--mute);border-left:2px solid var(--dusk);padding-left:12px;margin:10px 0 16px}
+ol.web{padding-left:24px}
+ol.web li{margin:6px 0}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -344,31 +363,277 @@ from ordered</code></pre></figure>
 <section class="mod" id="m2">
 <span class="kicker">Module 2</span>
 <h2>Git is how every dbt change reaches production</h2>
-<p class="meta">About 2.5 hours with the lab. Every later module assumes this workflow.</p>
+<p class="meta">About 2.5 hours. A hands-on lab in ten steps, in a practice repository you can break freely. Every later module uses this workflow.</p>
 
-<p>In PowerCenter a change moved through folders and deployment groups. In dbt, it moves through Git: a branch holds your change, a pull request is the review, CI is the test run, and merging to <code>main</code> is the deployment. Clients judge you on this workflow before they ever read your SQL.</p>
+<p>In PowerCenter a change moved through folders and deployment groups. In dbt it moves through Git: a branch holds your change, a pull request is the review, CI is the test run, and merging to <code>main</code> is the deployment. Clients judge you on this workflow before they read your SQL.</p>
 
 <h3>The mental model</h3>
 <div class="scroll"><table class="stack">
 <thead><tr><th>Place</th><th>What lives there</th><th>Move with</th></tr></thead>
 <tbody>
 <tr><td>Working tree</td><td>Files as you edit them</td><td><code>git restore</code> to discard</td></tr>
-<tr><td>Staging area</td><td>Changes chosen for the next commit</td><td><code>git add -p</code></td></tr>
+<tr><td>Staging area</td><td>Changes chosen for the next commit</td><td><code>git add</code></td></tr>
 <tr><td>Local repository</td><td>Your commits and branches</td><td><code>git commit</code></td></tr>
 <tr><td>Remote (origin)</td><td>The shared copy on GitHub</td><td><code>git push</code>, <code>git fetch</code></td></tr>
 </tbody></table></div>
-<p>A branch is just a movable pointer to a commit. <code>main</code> always equals production and is protected: nobody pushes to it directly.</p>
+<p>A branch is a movable pointer to a commit. <code>main</code> always equals production and is protected: nobody pushes to it directly.</p>
 
-<h3>One-time setup</h3>
+<h3>How the lab works</h3>
+<p>You practise in a throwaway public repository called <code>git-practice</code>, not in the course project. Every step gives the commands, what you should see, and why it matters. Run one block at a time and compare your output before you move on. Commit IDs such as <code>e2f5117</code> will differ on your computer; everything else should match.</p>
+<div class="osbar" role="group" aria-label="Your computer"><span>Your computer:</span><button type="button" class="osbtn" data-os-set="unix" aria-pressed="false">macOS or Linux</button><button type="button" class="osbtn" data-os-set="win" aria-pressed="false">Windows</button></div>
+<p class="only-win"><b>Windows:</b> run every command in this course in <b>Git Bash</b>, which comes with Git for Windows. Then the commands are the same as on a Mac. In VS Code, open the terminal list (the arrow next to <b>+</b>), choose <b>Git Bash</b>, and make it the default with <b>Terminal: Select Default Profile</b>.</p>
+<p class="only-unix">Use the Terminal app, or the terminal inside VS Code. The commands work in both bash and zsh.</p>
+
+<h4 class="step" id="m2-s1"><b>1</b> Install Git, the GitHub CLI and VS Code</h4>
+<p>Skip anything you already have. <code>gh</code> is the GitHub command-line tool: it opens and merges pull requests from the terminal.</p>
+<figure class="code only-unix"><figcaption><span>terminal (macOS, with Homebrew from brew.sh)</span><button class="copy" type="button">Copy</button></figcaption><pre><code>brew install git gh
+brew install --cask visual-studio-code
+<span class="c"># Linux: sudo apt install git gh, and VS Code from code.visualstudio.com</span></code></pre></figure>
+<figure class="code only-win"><figcaption><span>PowerShell, once (then use Git Bash)</span><button class="copy" type="button">Copy</button></figcaption><pre><code>winget install --id Git.Git -e
+winget install --id GitHub.cli -e
+winget install --id Microsoft.VisualStudioCode -e</code></pre></figure>
+<p class="only-win">Close and reopen your terminals after installing, so they find the new programs. From now on, open <b>Git Bash</b>.</p>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>git --version
+gh --version
+code --version</code></pre></figure>
+<p>Each prints a version number. Any Git from 2.40 and any <code>gh</code> 2.x is fine. If one says <code>command not found</code>, reopen the terminal; if it still fails, reinstall that tool.</p>
+
+<h4 class="step" id="m2-s2"><b>2</b> Tell Git who you are</h4>
+<p>Once per computer. Use the email address on your GitHub account, so commits link to your profile.</p>
 <figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>git config --global user.name "JP"
 git config --global user.email "you@example.com"
 git config --global init.defaultBranch main
 git config --global pull.ff only          <span class="c"># pull never creates surprise merge commits</span>
+git config --global fetch.prune true      <span class="c"># forget remote branches that were deleted</span>
+git config --global core.editor "code --wait"</code></pre></figure>
+<figure class="code only-unix"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>git config --global core.autocrlf input   <span class="c"># store LF line endings</span></code></pre></figure>
+<figure class="code only-win"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>git config --global core.autocrlf true    <span class="c"># CRLF on disk for Windows tools, LF in the repository</span></code></pre></figure>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>git config --global --list</code></pre></figure>
+<figure class="code out"><figcaption><span>you should see (among other lines)</span></figcaption><pre><code>user.name=JP
+user.email=you@example.com
+init.defaultbranch=main
+pull.ff=only
+fetch.prune=true
+core.editor=code --wait</code></pre></figure>
 
-ssh-keygen -t ed25519 -C "you@example.com"  <span class="c"># then add ~/.ssh/id_ed25519.pub to GitHub</span>
-gh auth login                               <span class="c"># GitHub CLI for pull requests from the terminal</span></code></pre></figure>
+<h4 class="step" id="m2-s3"><b>3</b> Sign in to GitHub from the terminal</h4>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>gh auth login</code></pre></figure>
+<p>Answer the questions: <b>GitHub.com</b>, protocol <b>HTTPS</b>, <b>Yes</b> to authenticate Git with your GitHub credentials, and <b>Login with a web browser</b>. Copy the one-time code it shows, paste it in the browser page, and approve.</p>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>gh auth status</code></pre></figure>
+<figure class="code out"><figcaption><span>you should see</span></figcaption><pre><code>github.com
+  ✓ Logged in to github.com account your-github-user (keyring)
+  - Active account: true
+  - Git operations protocol: https</code></pre></figure>
+<p class="why">With HTTPS through <code>gh</code> you need no SSH keys. On a client laptop, use whatever their IT department sets up (often SSH keys or single sign-on); the Git commands stay the same.</p>
 
-<h3>The daily loop</h3>
+<h4 class="step" id="m2-s4"><b>4</b> Create the practice repository</h4>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>cd ~                         <span class="c"># or the folder where you keep projects</span>
+gh repo create git-practice --public --add-readme --clone
+cd git-practice
+git log --oneline</code></pre></figure>
+<p><code>gh</code> reports that it created <code>your-github-user/git-practice</code> and cloned it. Then:</p>
+<figure class="code out"><figcaption><span>you should see</span></figcaption><pre><code>6a08f7d (HEAD -&gt; main, origin/main, origin/HEAD) Initial commit</code></pre></figure>
+<p class="why"><code>--add-readme</code> gives the repository a first commit, so <code>main</code> exists before you push a branch. Public, because free GitHub accounts can only protect branches on public repositories.</p>
+
+<h4 class="step" id="m2-s5"><b>5</b> Make your first change through a pull request</h4>
+<p>Every change starts on a short-lived branch. Create one and add a dbt-style YAML file:</p>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>git switch -c feat/first-model
+mkdir -p models
+cat &gt; models/_models.yml &lt;&lt;'EOF'
+models:
+  - name: stg_orders
+    description: One row per order.
+    columns: []
+EOF
+git status</code></pre></figure>
+<p class="small mute"><code>cat &gt; file &lt;&lt;'EOF'</code> writes everything up to the line <code>EOF</code> into the file. You can create or edit the file in VS Code instead; the result is the same.</p>
+<figure class="code out"><figcaption><span>you should see</span></figcaption><pre><code>On branch feat/first-model
+Untracked files:
+  (use "git add &lt;file&gt;..." to include in what will be committed)
+	models/</code></pre></figure>
+<p>Stage it, commit it, push the branch and open a pull request:</p>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>git add models/_models.yml
+git commit -m "feat: add stg_orders"
+git push -u origin HEAD
+gh pr create --fill</code></pre></figure>
+<figure class="code out"><figcaption><span>you should see after git commit</span></figcaption><pre><code>[feat/first-model e2f5117] feat: add stg_orders
+ 1 file changed, 4 insertions(+)
+ create mode 100644 models/_models.yml</code></pre></figure>
+<p><code>gh pr create</code> prints the pull request's link. Open it and look at the <b>Files changed</b> tab: this is what a reviewer sees. Then merge it from the terminal:</p>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>gh pr merge --squash --delete-branch
+git switch main
+git pull
+git log --oneline</code></pre></figure>
+<figure class="code out"><figcaption><span>you should see</span></figcaption><pre><code>cacf332 (HEAD -&gt; main, origin/main, origin/HEAD) feat: add stg_orders (#1)
+6a08f7d Initial commit</code></pre></figure>
+<p class="why">Squash merge turned your branch into one new commit on <code>main</code>, named after the pull request (#1). Each pull request becomes one commit you can describe in a release note or revert in one step. Because the commit on <code>main</code> is new, Git no longer recognises your branch as merged: when you delete such a branch by hand later, use <code>git branch -D</code> (capital D).</p>
+
+<h4 class="step" id="m2-s6"><b>6</b> Protect main like a client repository</h4>
+<p>In the browser, open your <code>git-practice</code> repository on GitHub:</p>
+<ol class="web">
+ <li><b>Settings</b>, then <b>Rules</b>, <b>Rulesets</b>, <b>New ruleset</b>, <b>New branch ruleset</b>.</li>
+ <li>Ruleset name <code>protect-main</code>. Enforcement status <b>Active</b>.</li>
+ <li>Target branches: <b>Add target</b>, <b>Include default branch</b>.</li>
+ <li>Tick <b>Restrict deletions</b>, <b>Require linear history</b>, <b>Require a pull request before merging</b> (leave required approvals at 0, because you cannot approve your own pull request; client repositories use 1 or more) and <b>Block force pushes</b>.</li>
+ <li><b>Create</b>.</li>
+</ol>
+<p>Now try to skip the review:</p>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>echo "direct change" &gt;&gt; README.md
+git commit -am "chore: try to skip review"
+git push</code></pre></figure>
+<figure class="code out"><figcaption><span>you should see</span></figcaption><pre><code>remote: error: GH013: Repository rule violations found for refs/heads/main.
+remote: - Changes must be made through a pull request.
+ ! [remote rejected] main -&gt; main (push declined due to repository rule violations)</code></pre></figure>
+<p>Throw that local commit away. This is safe only because it was never pushed:</p>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>git reset --hard origin/main</code></pre></figure>
+
+<h4 class="step" id="m2-s7"><b>7</b> Create a conflict and resolve it</h4>
+<p>Two branches will change the same line. This is the situation you will meet most on teams, usually in YAML files where two people add tests. First branch:</p>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>git switch -c docs/grain
+cat &gt; models/_models.yml &lt;&lt;'EOF'
+models:
+  - name: stg_orders
+    description: One row per order. Grain is order_id.
+    columns: []
+EOF
+git commit -am "docs: state the grain of stg_orders"
+git push -u origin HEAD
+gh pr create --fill</code></pre></figure>
+<p>Second branch, also started from <code>main</code>, so it does not know about the first:</p>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>git switch main
+git switch -c docs/source
+cat &gt; models/_models.yml &lt;&lt;'EOF'
+models:
+  - name: stg_orders
+    description: Orders from the thelook shop, cleaned.
+    columns: []
+EOF
+git commit -am "docs: say where stg_orders comes from"
+git push -u origin HEAD
+gh pr create --fill</code></pre></figure>
+<p>Merge the first pull request. On GitHub, the second one now says <b>This branch has conflicts that must be resolved</b>.</p>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>gh pr merge docs/grain --squash --delete-branch</code></pre></figure>
+<p>Fix it on your computer by replaying your branch on top of the new <code>main</code>:</p>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>git fetch origin
+git rebase origin/main</code></pre></figure>
+<figure class="code out"><figcaption><span>you should see</span></figcaption><pre><code>Auto-merging models/_models.yml
+CONFLICT (content): Merge conflict in models/_models.yml
+error: could not apply 6bde24f... docs: say where stg_orders comes from</code></pre></figure>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>cat models/_models.yml</code></pre></figure>
+<figure class="code out"><figcaption><span>you should see</span></figcaption><pre><code>models:
+  - name: stg_orders
+&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD
+    description: One row per order. Grain is order_id.
+=======
+    description: Orders from the thelook shop, cleaned.
+&gt;&gt;&gt;&gt;&gt;&gt;&gt; 6bde24f (docs: say where stg_orders comes from)
+    columns: []</code></pre></figure>
+<p class="why">During a rebase the top half (<code>HEAD</code>) is what is already on <code>main</code>, and the bottom half is your commit being replayed. In a merge it is the other way round, which confuses everyone once.</p>
+<p>Resolve it by keeping what both changes meant, with the markers removed. In VS Code you can also click <b>Resolve in Merge Editor</b>.</p>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>cat &gt; models/_models.yml &lt;&lt;'EOF'
+models:
+  - name: stg_orders
+    description: Orders from the thelook shop, cleaned. Grain is order_id.
+    columns: []
+EOF
+git add models/_models.yml
+git -c core.editor=true rebase --continue
+git log --oneline --graph -3</code></pre></figure>
+<figure class="code out"><figcaption><span>you should see</span></figcaption><pre><code>Successfully rebased and updated refs/heads/docs/source.
+* 98c1ba7 (HEAD -&gt; docs/source) docs: say where stg_orders comes from
+* bd6b27e (origin/main, origin/HEAD) docs: state the grain of stg_orders (#2)
+* cacf332 (main) feat: add stg_orders (#1)</code></pre></figure>
+<p><code>-c core.editor=true</code> keeps the commit message as it is instead of opening an editor. The rebase rewrote your commit, so a normal push is refused. <code>--force-with-lease</code> replaces the branch on GitHub, but only if nobody else pushed to it in the meantime:</p>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>git push --force-with-lease
+gh pr merge docs/source --squash --delete-branch
+git switch main
+git pull</code></pre></figure>
+<p class="why">Rebase only your own feature branch. Never rebase a branch someone else works on, and never force-push <code>main</code>; your ruleset blocks that now anyway.</p>
+
+<h4 class="step" id="m2-s8"><b>8</b> Undo things on your own computer</h4>
+<p>Four small exercises. The comments show what <code>git status --short</code> prints: <code>M</code> in the second column means changed but not staged, in the first column means staged, and no output means clean.</p>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code><span class="c"># 1. throw away an edit you have not staged</span>
+echo "oops" &gt;&gt; models/_models.yml
+git status --short                <span class="c"># " M models/_models.yml"</span>
+git restore models/_models.yml
+git status --short                <span class="c"># nothing: clean</span>
+
+<span class="c"># 2. unstage a change, then throw it away</span>
+echo "oops" &gt;&gt; models/_models.yml
+git add models/_models.yml
+git status --short                <span class="c"># "M  models/_models.yml"</span>
+git restore --staged models/_models.yml
+git restore models/_models.yml
+
+<span class="c"># 3. fix the last commit before you push it</span>
+git switch -c chore/readme
+echo "Practice repository for Git." &gt;&gt; README.md
+git commit -am "chore: updte readme"
+git commit --amend -m "chore: update readme"
+git log --oneline -1              <span class="c"># one commit, with the fixed message</span>
+
+<span class="c"># 4. park unfinished work to switch branches</span>
+echo "half-done work" &gt;&gt; README.md
+git stash
+git switch main
+git switch chore/readme
+git stash pop
+git status --short                <span class="c"># " M README.md": your work is back</span>
+
+<span class="c"># clean up</span>
+git restore README.md
+git switch main
+git branch -D chore/readme</code></pre></figure>
+
+<h4 class="step" id="m2-s9"><b>9</b> Undo a merged change the right way: revert</h4>
+<p>Pretend pull request #3 broke production. You do not rewrite <code>main</code>; you add a commit that undoes it, through a pull request like any other change:</p>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>git switch -c revert/source-docs
+git revert --no-edit HEAD
+sed -n 3p models/_models.yml</code></pre></figure>
+<figure class="code out"><figcaption><span>you should see</span></figcaption><pre><code>[revert/source-docs 896a359] Revert "docs: say where stg_orders comes from (#3)"
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+    description: One row per order. Grain is order_id.</code></pre></figure>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>git push -u origin HEAD
+gh pr create --fill
+gh pr merge --squash --delete-branch
+git switch main
+git pull</code></pre></figure>
+<p class="why">Revert keeps history intact, goes through review and CI, and everyone else's copy stays valid. <code>git reset</code> on a shared branch rewrites history and breaks every other clone.</p>
+
+<h4 class="step" id="m2-s10"><b>10</b> Get a lost commit back, then tag a release</h4>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>git switch -c experiment
+echo "important idea" &gt; idea.txt
+git add idea.txt
+git commit -m "feat: an idea worth keeping"
+git reset --hard HEAD~1           <span class="c"># the commit disappears from the branch</span>
+ls idea.txt                       <span class="c"># "No such file or directory"</span>
+git reflog -3</code></pre></figure>
+<figure class="code out"><figcaption><span>you should see</span></figcaption><pre><code>d2cb430 (HEAD -&gt; experiment, origin/main, origin/HEAD, main) HEAD@{0}: reset: moving to HEAD~1
+30053c0 HEAD@{1}: commit: feat: an idea worth keeping
+d2cb430 (HEAD -&gt; experiment, origin/main, origin/HEAD, main) HEAD@{2}: checkout: moving from main to experiment</code></pre></figure>
+<p>The reflog records every position <code>HEAD</code> has had, so the lost commit is still there, one step back. Put a branch on it:</p>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>git switch -c rescue "HEAD@{1}"
+ls idea.txt                       <span class="c"># idea.txt is back</span>
+git switch main
+git branch -D experiment rescue</code></pre></figure>
+<p>Finally, tag what is on <code>main</code>, so you can always say exactly what is in production:</p>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>git tag -a v0.1.0 -m "First release: stg_orders documented"
+git push origin v0.1.0
+gh release create v0.1.0 --generate-notes</code></pre></figure>
+<p>Open the repository's <b>Releases</b> page: GitHub has listed the pull requests in the release.</p>
+
+<div class="lab"><h4>Checkpoint: module 2 is done when</h4>
+<ul class="ck">
+ <li><label><input type="checkbox" data-ck="m2c1"><span><code>gh auth status</code> shows you logged in</span></label></li>
+ <li><label><input type="checkbox" data-ck="m2c2"><span><code>git-practice</code> shows four merged pull requests, #1 to #4</span></label></li>
+ <li><label><input type="checkbox" data-ck="m2c3"><span>The ruleset refused a direct push to <code>main</code></span></label></li>
+ <li><label><input type="checkbox" data-ck="m2c4"><span>You resolved a rebase conflict and pushed with <code>--force-with-lease</code></span></label></li>
+ <li><label><input type="checkbox" data-ck="m2c5"><span>You recovered a commit with <code>git reflog</code></span></label></li>
+ <li><label><input type="checkbox" data-ck="m2c6"><span>Release <code>v0.1.0</code> exists</span></label></li>
+</ul></div>
+
+<h3>Reference: the daily loop on the course project</h3>
+<p>From module 3 onward, every change follows this loop:</p>
 <figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>git switch main
 git pull                                   <span class="c"># start from current production</span>
 git switch -c feat/fct-orders              <span class="c"># short-lived branch, one change</span>
@@ -376,45 +641,31 @@ git switch -c feat/fct-orders              <span class="c"># short-lived branch,
 <span class="c"># ...edit models, run dbt build -s +fct_orders locally...</span>
 
 git status
-git add -p                                 <span class="c"># review each hunk before staging</span>
+git add -p                                 <span class="c"># review each change before staging it</span>
 git commit -m "feat(marts): add fct_orders at order grain"
 git push -u origin HEAD
 gh pr create --fill                        <span class="c"># open the pull request</span>
 
-<span class="c"># after review and green CI: squash-merge in GitHub, then</span>
+<span class="c"># after review and green CI:</span>
+gh pr merge --squash --delete-branch
 git switch main &amp;&amp; git pull
-git branch -d feat/fct-orders</code></pre></figure>
+
+<span class="c"># if main moved on while you worked:</span>
+git fetch origin &amp;&amp; git rebase origin/main
+dbt parse                                  <span class="c"># prove the YAML is still valid</span>
+git push --force-with-lease</code></pre></figure>
 
 <h3>Conventions clients recognise</h3>
 <ul>
  <li><b>Branch names:</b> <code>feat/…</code>, <code>fix/…</code>, <code>chore/…</code>, <code>docs/…</code>.</li>
  <li><b>Commit messages</b> (Conventional Commits): <code>feat(staging): add stg_thelook__events</code>, <code>fix(marts): dedupe order items before join</code>, <code>test: add unit test for delivery days</code>, <code>ci: cache dbt packages</code>.</li>
  <li><b>Small pull requests:</b> one model or one concern each, with a description of what, why, how tested and impact.</li>
- <li><b>Squash merge</b> into <code>main</code>, so each pull request is one revertable commit, and history stays linear.</li>
+ <li><b>Squash merge</b> into <code>main</code>, so each pull request is one revertable commit and history stays linear.</li>
+ <li><b>CODEOWNERS</b> makes the right reviewer automatic; on client projects it is usually their lead.</li>
+ <li><b>Hotfix:</b> branch from <code>main</code>, fix, fast review, merge; CD deploys it. If it makes things worse, revert it.</li>
 </ul>
 
-<h3>Staying current: fetch, pull, rebase</h3>
-<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>git fetch origin                 <span class="c"># download new commits; changes none of your files</span>
-git pull                         <span class="c"># fetch + fast-forward your current branch</span>
-git rebase origin/main           <span class="c"># replay your branch on top of the latest main</span>
-git push --force-with-lease      <span class="c"># update your PR branch after a rebase, safely</span></code></pre></figure>
-<p><code>fetch</code> only downloads; <code>pull</code> downloads and updates your branch. Rebase your own feature branch to keep it current; never rebase a branch someone else works on, and never force-push <code>main</code>.</p>
-
-<h3>Resolving a conflict</h3>
-<p>YAML files are where dbt teams collide most, because two people add tests to the same file.</p>
-<figure class="code"><figcaption><span>models/marts/_marts__models.yml (during a rebase)</span><button class="copy" type="button">Copy</button></figcaption><pre><code>      - name: order_status
-&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD
-        description: Current status of the order.
-=======
-        description: '<span class="j">{{ doc("order_status") }}</span>'
-&gt;&gt;&gt;&gt;&gt;&gt;&gt; feat/order-status-docs</code></pre></figure>
-<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code><span class="c"># edit the file: keep the right lines, delete the markers</span>
-git add models/marts/_marts__models.yml
-git rebase --continue
-dbt parse                        <span class="c"># prove the YAML is still valid before pushing</span>
-git push --force-with-lease</code></pre></figure>
-
-<h3>Undoing things safely</h3>
+<h3>Undo cheat sheet</h3>
 <div class="scroll"><table class="stack">
 <thead><tr><th>Situation</th><th>Command</th><th>Safe on shared history?</th></tr></thead>
 <tbody>
@@ -422,40 +673,24 @@ git push --force-with-lease</code></pre></figure>
 <tr><td>Unstage a file</td><td><code>git restore --staged path</code></td><td>Yes</td></tr>
 <tr><td>Fix the last commit before pushing</td><td><code>git commit --amend</code></td><td>Only before push</td></tr>
 <tr><td>Park work to switch branches</td><td><code>git stash</code>, later <code>git stash pop</code></td><td>Yes</td></tr>
-<tr><td>Undo a merged pull request</td><td><code>git revert &lt;sha&gt;</code> on a branch, then PR</td><td>Yes, the right way</td></tr>
+<tr><td>Undo a merged pull request</td><td><code>git revert &lt;sha&gt;</code> on a branch, then a pull request</td><td>Yes, the right way</td></tr>
 <tr><td>Throw away local commits</td><td><code>git reset --hard origin/main</code></td><td>Never on shared branches</td></tr>
 <tr><td>"I lost a commit"</td><td><code>git reflog</code>, then <code>git switch -c rescue &lt;sha&gt;</code></td><td>Yes</td></tr>
 </tbody></table></div>
 
-<h3>Protecting main and releasing</h3>
-<ul>
- <li>In GitHub, Settings, Rules (or Branches): require a pull request, require status checks (your CI job, from module 13), require linear history, block force pushes and deletions.</li>
- <li><code>CODEOWNERS</code> makes the right reviewer automatic. On client projects it is usually their lead.</li>
- <li>Tag releases so you can say exactly what is in production: <code>git tag -a v1.2.0 -m "Add returns mart"</code>, then <code>git push origin v1.2.0</code>, and write release notes in GitHub.</li>
- <li>Hotfix: branch from <code>main</code>, fix, fast review, merge; CD deploys it. If it makes things worse, revert the merge commit.</li>
-</ul>
-
 <h3>Branching strategy</h3>
-<p>Use trunk-based development: short-lived branches off <code>main</code>, merged within a day or two. Some enterprises run GitFlow (<code>develop</code>, <code>release/*</code> branches) and map each branch to an environment; dbt platform environments can follow either. On GitLab a pull request is a "merge request"; on Azure DevOps the review and pipeline ideas are the same.</p>
+<p>Use trunk-based development: short-lived branches off <code>main</code>, merged within a day or two. Some enterprises run GitFlow (<code>develop</code> and <code>release/*</code> branches) and map each branch to an environment; dbt platform environments can follow either. On GitLab a pull request is a "merge request"; on Azure DevOps the review and pipeline ideas are the same.</p>
 
 <h3>Secrets and Git</h3>
-<p>Never commit keys, passwords, <code>profiles.yml</code> with credentials, or client data. If a secret is ever pushed, rotate it immediately; rewriting history does not un-leak it. The gitleaks pre-commit hook in module 3 blocks most accidents.</p>
+<p>Never commit keys, passwords, a <code>profiles.yml</code> with credentials, or client data. If a secret is ever pushed, rotate it immediately; rewriting history does not un-leak it. The gitleaks hook you add in module 3 blocks most accidents before they leave your computer.</p>
 
 <div class="lens"><h4>Informatica lens</h4>
-<p>Check-in and check-out become commit and push; a deployment group becomes a pull request; labels become tags; "who changed this mapping" becomes <code>git log -p path</code> or <code>git blame</code>, with the reason in the message.</p></div>
-
-<div class="lab"><h4>Lab</h4>
-<ol>
- <li>Create a repository <code>git-practice</code> on GitHub and clone it.</li>
- <li>Make two branches that both edit line 3 of the same YAML file. Merge the first by pull request. Rebase the second onto <code>main</code>, resolve the conflict, push with <code>--force-with-lease</code>, merge.</li>
- <li>Revert the second merge through a new pull request.</li>
- <li>Tag <code>v0.1.0</code> and write a release note.</li>
- <li>Use <code>git reflog</code> to recover a commit you deleted with <code>git reset --hard</code>.</li>
-</ol></div>
+<p>Check-in and check-out become commit and push; a deployment group becomes a pull request; labels become tags; "who changed this mapping" becomes <code>git log -p path</code> or <code>git blame</code>, with the reason in the commit message.</p></div>
 
 <p class="checkh">Self-check</p>
-<details><summary>What is the difference between git fetch and git pull?</summary><div><p><code>fetch</code> downloads remote commits and updates remote-tracking branches without touching your files. <code>pull</code> is fetch plus integrating those commits into your current branch (a fast-forward with <code>pull.ff only</code>).</p></div></details>
+<details><summary>What is the difference between git fetch and git pull?</summary><div><p><code>fetch</code> downloads remote commits and updates remote-tracking branches without touching your files. <code>pull</code> is fetch plus integrating those commits into your current branch (a fast-forward, with <code>pull.ff only</code>).</p></div></details>
 <details><summary>A merged pull request broke production. Revert or reset?</summary><div><p>Revert. It adds a new commit that undoes the change, goes through review and CI, and keeps shared history intact. Reset rewrites history and breaks everyone else's clones.</p></div></details>
+<details><summary>During a rebase conflict, which half is yours?</summary><div><p>The bottom half, after <code>=======</code>. During a rebase, <code>HEAD</code> is the branch you are replaying onto (here <code>main</code>), and your commit is the incoming change.</p></div></details>
 <details><summary>Why squash-merge dbt pull requests?</summary><div><p>Each change becomes one commit on <code>main</code>, which makes history readable, releases easy to describe, and a bad change revertable in one step.</p></div></details>
 <div class="modfoot" data-for="m2"></div>
 </section>
@@ -465,10 +700,23 @@ git push --force-with-lease</code></pre></figure>
 <!-- ============ M3 SETUP ============ -->
 <section class="mod" id="m3">
 <span class="kicker">Module 3</span>
-<h2>Set up every project the way production runs it</h2>
-<p class="meta">About 4 to 6 hours across the three tracks. Do DuckDB first, BigQuery in week 2, Snowflake in week 6.</p>
+<h2>Set up the course project the way production runs it</h2>
+<p class="meta">Three parts, in order. Part A on your computer: about 2 hours, before module 4. Part B on Snowflake: about 2 hours, on the weekend of week 2. Part C on BigQuery: about 1.5 hours, on the weekend of week 3.</p>
 
-<p>Amateur projects start with one login, one schema and a laptop that builds production. Professional ones separate environments, people and machines from day one. Set the course project up the professional way, and every client setup later will feel familiar.</p>
+<p>Amateur projects start with one login, one schema and a laptop that builds production. Professional ones separate environments, people and machines from day one. You set the course project up the professional way once, step by step, and every client setup later will feel familiar.</p>
+
+<div class="osbar" role="group" aria-label="Your computer"><span>Your computer:</span><button type="button" class="osbtn" data-os-set="unix" aria-pressed="false">macOS or Linux</button><button type="button" class="osbtn" data-os-set="win" aria-pressed="false">Windows</button></div>
+<p class="small mute">Commands that differ by system follow this switch. <span class="only-win">On Windows, run every command in Git Bash (module 2, step 1).</span></p>
+
+<h3>What you will have at the end</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Part</th><th>Runs on</th><th>What you get</th><th>Needed for</th></tr></thead>
+<tbody>
+<tr><td><a href="#m3a">A. Local</a></td><td>Your computer, free</td><td>GitHub repository <code>thelook-dbt</code> with protected <code>main</code>; dbt 1.12 with DuckDB; raw data generated on your computer; a CI sample; pre-commit hooks</td><td>Every module from 4 on</td></tr>
+<tr><td><a href="#m3b">B. Snowflake</a></td><td>30-day trial</td><td>Loader, transformer and reporter roles; key-pair login; the same raw data in <code>RAW.THELOOK</code>; dbt v2 target <code>dev_sf</code></td><td>Snowflake engine notes from module 5; CI in module 13</td></tr>
+<tr><td><a href="#m3c">C. BigQuery</a></td><td>Free tier</td><td>Project <code>jp-dbt-lab</code> with Google's thelook data; dbt v2 target <code>dev_bq</code>; keyless identities for CI</td><td>BigQuery engine notes from module 5; CI in module 13</td></tr>
+</tbody></table></div>
+<p class="jump"><a href="#m3a">Part A: local</a><a href="#m3b">Part B: Snowflake</a><a href="#m3c">Part C: BigQuery</a><a href="#m3-which">Which terminal for which target</a></p>
 
 <h3>Seven rules every setup in this course follows</h3>
 <ol>
@@ -483,93 +731,328 @@ git push --force-with-lease</code></pre></figure>
 
 <h3>The environment map</h3>
 <div class="scroll"><table class="stack">
-<thead><tr><th>Layer</th><th>DuckDB (local)</th><th>BigQuery</th><th>Snowflake</th></tr></thead>
+<thead><tr><th>Layer</th><th>DuckDB (local)</th><th>Snowflake</th><th>BigQuery</th></tr></thead>
 <tbody>
-<tr><td>Raw data</td><td>Schema <code>thelook</code> in each .duckdb file, loaded by a script</td><td>Dataset <code>thelook</code></td><td>Database <code>RAW</code>, schema <code>THELOOK</code></td></tr>
-<tr><td>Dev</td><td><code>dev.duckdb</code>, schemas <code>dbt_jp_*</code></td><td>Datasets <code>dbt_jp_*</code></td><td><code>ANALYTICS_DEV.DBT_JP_*</code></td></tr>
-<tr><td>CI</td><td>Fresh <code>ci.duckdb</code> on the runner, sample data</td><td>Datasets <code>dbt_ci_&lt;pr&gt;_*</code></td><td><code>ANALYTICS_DEV.DBT_CI_&lt;PR&gt;_*</code></td></tr>
-<tr><td>Prod</td><td><code>prod.duckdb</code> (a local stand-in)</td><td>Datasets <code>staging</code>, <code>marts</code>…</td><td><code>ANALYTICS.STAGING</code>, <code>ANALYTICS.MARTS</code>…</td></tr>
-<tr><td>Identity</td><td>None needed</td><td>You via gcloud; <code>dbt-ci</code> and <code>dbt-prod</code> service accounts via keyless federation</td><td>You and <code>DBT_PROD</code> service user, both with key pairs</td></tr>
+<tr><td>Raw data</td><td>Schema <code>thelook</code> in each .duckdb file, generated and loaded by scripts</td><td>Database <code>RAW</code>, schema <code>THELOOK</code>, the same generated files</td><td>Dataset <code>thelook</code>, copied from Google's public dataset</td></tr>
+<tr><td>Dev</td><td><code>dev.duckdb</code>, schemas <code>dbt_jp_*</code></td><td><code>ANALYTICS_DEV.DBT_JP_*</code></td><td>Datasets <code>dbt_jp_*</code></td></tr>
+<tr><td>CI</td><td>Fresh <code>ci.duckdb</code> on the runner, sample data</td><td><code>ANALYTICS_DEV.DBT_CI_&lt;PR&gt;_*</code></td><td>Datasets <code>dbt_ci_&lt;pr&gt;_*</code></td></tr>
+<tr><td>Prod</td><td><code>prod.duckdb</code> (a local stand-in)</td><td><code>ANALYTICS.STAGING</code>, <code>ANALYTICS.MARTS</code>…</td><td>Datasets <code>staging</code>, <code>marts</code>…</td></tr>
+<tr><td>Identity</td><td>None needed</td><td>You and the <code>DBT_PROD</code> service user, both with key pairs</td><td>You through gcloud; <code>dbt-ci</code> and <code>dbt-prod</code> service accounts through keyless federation</td></tr>
 </tbody></table></div>
 <p class="small mute">On a client project, BigQuery dev and prod are often separate GCP projects and raw lands in its own project. The course keeps one project to stay in the free tier; the commands are the same with different project IDs.</p>
 
-<p>Tools for every track: Git, the GitHub CLI (<code>gh</code>), Python 3.12, and VS Code with the official dbt extension (it needs dbt v2) plus the SQLFluff extension.</p>
+<h3 class="part" id="m3a">Part A: your computer (DuckDB)</h3>
+<p>Free, and offline once the tools are installed. You need module 2 finished: Git, <code>gh</code> and VS Code installed, and <code>gh auth status</code> showing you logged in.</p>
 
-<h3>Step 1: the repository skeleton (all tracks)</h3>
-<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>gh repo create thelook-dbt --public --clone
+<h4 class="step" id="m3-a1"><b>A1</b> Install Python 3.12</h4>
+<figure class="code only-unix"><figcaption><span>terminal (macOS)</span><button class="copy" type="button">Copy</button></figcaption><pre><code>brew install python@3.12
+<span class="c"># Linux: sudo apt install python3.12 python3.12-venv</span>
+python3.12 --version</code></pre></figure>
+<figure class="code only-win"><figcaption><span>PowerShell, once</span><button class="copy" type="button">Copy</button></figcaption><pre><code>winget install --id Python.Python.3.12 -e</code></pre></figure>
+<figure class="code only-win"><figcaption><span>Git Bash (reopen it after installing)</span><button class="copy" type="button">Copy</button></figcaption><pre><code>py -3.12 --version</code></pre></figure>
+<figure class="code out"><figcaption><span>you should see</span></figcaption><pre><code>Python 3.12.x</code></pre></figure>
+<p>In VS Code, install the <b>Python</b>, <b>YAML</b> and <b>sqlfluff</b> extensions. The official <b>dbt</b> extension needs dbt v2, so it helps from Part B on; for dbt 1.12 on DuckDB, the community <b>dbt Power User</b> extension adds lineage and run buttons if you want them.</p>
+
+<h4 class="step" id="m3-a2"><b>A2</b> Create the course repository</h4>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>cd ~                         <span class="c"># or your projects folder</span>
+gh repo create thelook-dbt --public --add-readme --clone
 cd thelook-dbt
+git switch -c chore/scaffold
 mkdir -p models/{staging/thelook,intermediate,marts} seeds snapshots macros tests/generic \
-         analyses scripts ci data/sample .github/workflows</code></pre></figure>
-<figure class="code"><figcaption><span>.gitignore</span><button class="copy" type="button">Copy</button></figcaption><pre><code>target/
+         analyses scripts ci data/sample .github/workflows
+code .</code></pre></figure>
+<p class="why">Everything in Part A goes on the branch <code>chore/scaffold</code> and reaches <code>main</code> as one pull request in step A11. Git does not store empty folders; they appear on GitHub once they hold files. <code>code .</code> opens the folder in VS Code, where you create the files in the next steps.</p>
+
+<h4 class="step" id="m3-a3"><b>A3</b> Add the repository basics</h4>
+<p>For every file box in this module: create the file at the path in its title, paste the content, save.</p>
+<figure class="code"><figcaption><span>.gitignore</span><button class="copy" type="button">Copy</button></figcaption><pre><code><span class="c"># dbt output</span>
+target/
 dbt_packages/
 logs/
+<span class="c"># Python environments</span>
 .venv*/
+<span class="c"># local databases and raw data (regenerate them; never commit them)</span>
 *.duckdb
 *.duckdb.wal
 data/raw/
+<span class="c"># secrets</span>
 .env
+.env.*
+!.env.example
 *.p8
 *.pem
 *-key.json
 .user.yml</code></pre></figure>
-<figure class="code"><figcaption><span>requirements.txt (dbt v2: BigQuery and Snowflake)</span><button class="copy" type="button">Copy</button></figcaption><pre><code>dbt~=2.0
-<span class="c"># after the first working install, replace with exact pins from pip freeze</span></code></pre></figure>
-<figure class="code"><figcaption><span>requirements-duckdb.txt (dbt 1.12: DuckDB track)</span><button class="copy" type="button">Copy</button></figcaption><pre><code>dbt-core~=1.12.0
-dbt-duckdb
-duckdb&gt;=1.4</code></pre></figure>
-<figure class="code"><figcaption><span>.github/CODEOWNERS</span><button class="copy" type="button">Copy</button></figcaption><pre><code>*                 @your-github-user
-/models/marts/    @your-github-user
-/.github/         @your-github-user</code></pre></figure>
-<figure class="code"><figcaption><span>.github/pull_request_template.md</span><button class="copy" type="button">Copy</button></figcaption><pre><code>## What changed
+<figure class="code"><figcaption><span>.gitattributes</span><button class="copy" type="button">Copy</button></figcaption><pre><code>* text=auto eol=lf
+*.parquet binary</code></pre></figure>
+<p class="why"><code>.gitignore</code> keeps databases, raw data, virtual environments and secrets out of Git. <code>.gitattributes</code> stores every text file with LF line endings, so a Windows and a Mac developer never fight over invisible changes.</p>
 
-## Why
+<h4 class="step" id="m3-a4"><b>A4</b> Install dbt 1.12 with DuckDB, pinned</h4>
+<figure class="code"><figcaption><span>requirements-duckdb.txt</span><button class="copy" type="button">Copy</button></figcaption><pre><code>dbt-core==1.12.8
+dbt-duckdb==1.12.0
+duckdb==2.0.1</code></pre></figure>
+<figure class="code only-unix"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>python3.12 -m venv .venv-duckdb
+source .venv-duckdb/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements-duckdb.txt
+dbt --version</code></pre></figure>
+<figure class="code only-win"><figcaption><span>Git Bash</span><button class="copy" type="button">Copy</button></figcaption><pre><code>py -3.12 -m venv .venv-duckdb
+source .venv-duckdb/Scripts/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements-duckdb.txt
+dbt --version</code></pre></figure>
+<figure class="code out"><figcaption><span>you should see</span></figcaption><pre><code>Core:
+  - installed: 1.12.8
+  - latest:    1.12.8 - Up to date!
 
-## How I tested
-- [ ] `dbt build -s state:modified+` passes in dev
-- [ ] New or changed models have descriptions and tests
-- [ ] Compiled SQL reviewed for changed models
+Plugins:
+  - duckdb: 1.12.0 - Up to date!</code></pre></figure>
+<p>It also prints a note that dbt v2 is available. That is expected: v2 does not support DuckDB, so this part stays on 1.12 (module 0).</p>
+<p class="why">Your prompt now starts with <code>(.venv-duckdb)</code>. Every new terminal needs the <code>source …activate</code> line again. To make VS Code do it for you, run <b>Python: Select Interpreter</b> and pick <code>.venv-duckdb</code>.</p>
 
-## Impact
-Models, exposures or dashboards affected, and expected row-count changes:</code></pre></figure>
-<figure class="code"><figcaption><span>.pre-commit-config.yaml</span><button class="copy" type="button">Copy</button></figcaption><pre><code>repos:
-  - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v5.0.0
-    hooks:
-      - id: check-yaml
-      - id: end-of-file-fixer
-      - id: trailing-whitespace
-      - id: check-added-large-files
-        args: ["--maxkb=2000"]
-  - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.21.2
-    hooks:
-      - id: gitleaks
-  - repo: https://github.com/sqlfluff/sqlfluff
-    rev: 3.4.0
-    hooks:
-      - id: sqlfluff-lint
-        additional_dependencies: ["sqlfluff-templater-dbt", "dbt-core~=1.12.0", "dbt-duckdb"]
-<span class="c"># then run: pip install pre-commit &amp;&amp; pre-commit install &amp;&amp; pre-commit autoupdate</span></code></pre></figure>
-<figure class="code"><figcaption><span>.sqlfluff</span><button class="copy" type="button">Copy</button></figcaption><pre><code>[sqlfluff]
-templater = dbt
-dialect = duckdb            <span class="c"># bigquery or snowflake on those tracks</span>
-max_line_length = 110
+<h4 class="step" id="m3-a5"><b>A5</b> Generate the raw data</h4>
+<p>This script creates thelook-style data for all seven tables: shop users, products, orders, order items, inventory, web events and distribution centres, with realistic statuses and timestamps up to today. It writes Parquet files, which Part B also loads into Snowflake.</p>
+<figure class="code"><figcaption><span>scripts/generate_thelook.py</span><button class="copy" type="button">Copy</button></figcaption><pre><code>"""Generate thelook-style raw data on your laptop: no cloud account needed.
 
-[sqlfluff:templater:dbt]
-project_dir = .
-profiles_dir = ci
-target = ci
+Writes one Parquet file per table to data/raw/thelook/&lt;table&gt;/part-0.parquet.
+The same files feed DuckDB (this part), Snowflake (Part B) and the CI sample.
 
-[sqlfluff:rules:capitalisation.keywords]
-capitalisation_policy = lower</code></pre></figure>
-<p>SQLFluff's dbt templater needs dbt 1.x installed where it runs, which is why the hook installs <code>dbt-core</code> and the DuckDB adapter: it lints against the local DuckDB build without any cloud credentials. <code>pre-commit autoupdate</code> moves every hook to its latest release tag.</p>
-<p>Finally, protect <code>main</code> in GitHub (Settings, Rules): require a pull request, require linear history, block force pushes. You will add "CI must pass" in module 13.</p>
+usage: python scripts/generate_thelook.py [--users 10000] [--end 2026-12-31]
+Row counts depend only on --users. --end (default: today) only moves the dates.
+"""
+import argparse
+import csv
+import datetime as dt
+import pathlib
+import random
+import tempfile
+import uuid
 
-<h3>Step 2: DuckDB track (free, on your laptop)</h3>
-<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>python -m venv .venv-duckdb
-source .venv-duckdb/bin/activate          <span class="c"># Windows: .venv-duckdb\Scripts\activate</span>
-python -m pip install -r requirements-duckdb.txt</code></pre></figure>
-<p>Raw data comes from a one-time Parquet export of thelook, made in the BigQuery track below and free inside the BigQuery free tier. Do the export part of step 3 first; it takes about 20 minutes. After that the DuckDB track needs no internet at all.</p>
+import duckdb
+
+p = argparse.ArgumentParser()
+p.add_argument("--users", type=int, default=10_000)
+p.add_argument("--end", type=dt.date.fromisoformat, default=dt.datetime.now(dt.timezone.utc).date())
+p.add_argument("--out", default="data/raw/thelook")
+args = p.parse_args()
+
+rng = random.Random(42)
+START = dt.datetime(2023, 1, 1)
+END = dt.datetime.combine(args.end, dt.time())  <span class="c"># every event happens before this moment</span>
+SPAN = (END - START).total_seconds()
+
+CENTERS = [  <span class="c"># id, name, latitude, longitude</span>
+    (1, "Memphis TN", 35.1174, -89.9711), (2, "Chicago IL", 41.8369, -87.6847),
+    (3, "Houston TX", 29.7604, -95.3698), (4, "Los Angeles CA", 34.05, -118.25),
+    (5, "New Orleans LA", 29.95, -90.0667), (6, "Port Authority of New York/New Jersey NY/NJ", 40.634, -73.7834),
+    (7, "Philadelphia PA", 39.95, -75.1667), (8, "Mobile AL", 30.6944, -88.0431),
+    (9, "Charleston SC", 32.7833, -79.9333), (10, "Savannah GA", 32.0167, -81.1167),
+]
+CATEGORIES = {
+    "Men": ["Jeans", "Tops &amp; Tees", "Sweaters", "Shorts", "Outerwear &amp; Coats", "Active", "Socks", "Suits &amp; Sport Coats"],
+    "Women": ["Jeans", "Tops &amp; Tees", "Dresses", "Intimates", "Sleep &amp; Lounge", "Swim", "Skirts", "Leggings"],
+}
+BRANDS = ["Northwind", "Coastline", "Urban Thread", "Peak Supply", "Juniper", "Harbor &amp; Co", "Bluebird", "Ironwood"]
+PLACES = {  <span class="c"># country: [(city, state, latitude, longitude)], weight</span>
+    "China": ([("Shanghai", "Shanghai", 31.23, 121.47), ("Beijing", "Beijing", 39.90, 116.40)], 34),
+    "United States": ([("Austin", "Texas", 30.27, -97.74), ("Seattle", "Washington", 47.61, -122.33),
+                       ("New York", "New York", 40.71, -74.01)], 22),
+    "Brasil": ([("Sao Paulo", "Sao Paulo", -23.55, -46.63)], 14),
+    "South Korea": ([("Seoul", "Seoul", 37.57, 126.98)], 5),
+    "France": ([("Paris", "Ile-de-France", 48.86, 2.35)], 5),
+    "United Kingdom": ([("London", "England", 51.51, -0.13)], 5),
+    "Germany": ([("Berlin", "Berlin", 52.52, 13.40)], 4),
+    "Spain": ([("Madrid", "Madrid", 40.42, -3.70)], 4),
+    "Japan": ([("Tokyo", "Tokyo", 35.68, 139.69)], 3),
+    "Australia": ([("Sydney", "New South Wales", -33.87, 151.21)], 2),
+    "Belgium": ([("Brussels", "Brussels", 50.85, 4.35)], 1),
+    "Poland": ([("Warsaw", "Mazowieckie", 52.23, 21.01)], 0.4),
+    "Colombia": ([("Bogota", "Bogota", 4.71, -74.07)], 0.3),
+    "Austria": ([("Vienna", "Vienna", 48.21, 16.37)], 0.3),
+}
+FIRST = {"M": ["Omar", "Ravi", "Liam", "Kenji", "Lucas", "Noah", "Ahmed", "Diego"],
+         "F": ["Aisha", "Priya", "Emma", "Yuki", "Sofia", "Mia", "Sara", "Chloe"]}
+LAST = ["Khan", "Kumar", "Smith", "Tanaka", "Silva", "Muller", "Haddad", "Garcia", "Kim", "Martin"]
+
+
+def pick(weights):
+    return rng.choices(list(weights), weights=list(weights.values()))[0]
+
+
+def at(seconds_after_start):
+    return START + dt.timedelta(seconds=seconds_after_start)
+
+
+def between(a, b):
+    return a + dt.timedelta(seconds=rng.random() * max((b - a).total_seconds(), 1))
+
+
+def slug(s):
+    return s.lower().replace(" &amp; ", "-").replace(" ", "-")
+
+
+products = []
+for pid in range(1, 1501):
+    dept = rng.choice(list(CATEGORIES))
+    cat, brand = rng.choice(CATEGORIES[dept]), rng.choice(BRANDS)
+    retail = round(rng.lognormvariate(3.6, 0.6), 2)
+    products.append(dict(id=pid, cost=round(retail * rng.uniform(0.35, 0.6), 2), category=cat,
+                         name=f"{brand} {rng.choice(['Classic', 'Essential', 'Relaxed', 'Slim'])} {cat}",
+                         brand=brand, retail_price=retail, department=dept,
+                         sku=uuid.UUID(int=rng.getrandbits(128)).hex, distribution_center_id=rng.randint(1, 10)))
+
+users, orders, items, inventory, events = [], [], [], [], []
+
+
+def session(user, ts, kind, product):
+    """One visit: a list of (event_type, uri) pages, timestamps 1 to 4 minutes apart."""
+    pages = [("home", "/home"),
+             ("department", f"/department/{product['department'].lower()}/category/{slug(product['category'])}"
+                            f"/brand/{slug(product['brand'])}")]
+    pages += [("product", f"/product/{rng.randint(1, 1500)}") for _ in range(rng.randint(0, 2))]
+    pages += [("product", f"/product/{product['id']}"), ("cart", "/cart")]
+    if kind == "purchase":
+        pages.append(("purchase", "/purchase"))
+    elif kind == "cancel":
+        pages += [("purchase", "/purchase"), ("cancel", "/cancel")]
+    sid, steps = str(uuid.UUID(int=rng.getrandbits(128))), [rng.randint(60, 240) for _ in pages]
+    browser = pick({"Chrome": 50, "Firefox": 20, "Safari": 20, "IE": 5, "Other": 5})
+    source = pick({"Email": 45, "Adwords": 30, "Facebook": 10, "YouTube": 10, "Organic": 5})
+    ip = ".".join(str(rng.randint(1, 254)) for _ in range(4))
+    t = ts - dt.timedelta(seconds=sum(steps))
+    for seq, ((etype, uri), step) in enumerate(zip(pages, steps), start=1):
+        t += dt.timedelta(seconds=step)
+        events.append(dict(id=None, user_id=user["id"] if user else None, sequence_number=seq, session_id=sid,
+                           created_at=t, ip_address=ip, city=(user or {}).get("city"),
+                           state=(user or {}).get("state"), postal_code=(user or {}).get("postal_code"),
+                           browser=browser, traffic_source=source, uri=uri, event_type=etype))
+
+
+for uid in range(1, args.users + 1):
+    gender = rng.choice("MF")
+    first, last = rng.choice(FIRST[gender]), rng.choice(LAST)
+    country = pick({c: w for c, (_, w) in PLACES.items()})
+    city, state, lat, lon = rng.choice(PLACES[country][0])
+    user = dict(id=uid, first_name=first, last_name=last,
+                email=f"{first}.{last}{uid}@example.{rng.choice(['com', 'net', 'org'])}".lower(),
+                age=rng.randint(12, 70), gender=gender, state=state,
+                street_address=f"{rng.randint(1, 9999)} {rng.choice(['Main', 'Oak', 'Lake', 'Hill'])} Street",
+                postal_code=f"{rng.randint(10000, 99999)}", city=city, country=country,
+                latitude=round(lat + rng.uniform(-0.2, 0.2), 4), longitude=round(lon + rng.uniform(-0.2, 0.2), 4),
+                traffic_source=pick({"Search": 70, "Organic": 15, "Facebook": 6, "Email": 5, "Display": 4}),
+                created_at=at(rng.random() * SPAN * 0.97))
+    users.append(user)
+
+    for _ in range(pick({0: 20, 1: 45, 2: 20, 3: 10, 4: 5})):
+        created = between(user["created_at"] + dt.timedelta(hours=1), END - dt.timedelta(minutes=5))
+        <span class="c"># draw every random number first, so row counts never depend on --end</span>
+        n_items = pick({1: 55, 2: 25, 3: 12, 4: 8})
+        cancelled, returns = rng.random() &lt; 0.15, rng.random() &lt; 0.10
+        shipped = created + dt.timedelta(hours=rng.uniform(6, 72))
+        delivered = shipped + dt.timedelta(days=rng.uniform(1, 5))
+        returned = delivered + dt.timedelta(days=rng.uniform(1, 10))
+        if cancelled:
+            status, shipped, delivered, returned = "Cancelled", None, None, None
+        elif shipped &gt;= END:
+            status, shipped, delivered, returned = "Processing", None, None, None
+        elif delivered &gt;= END:
+            status, delivered, returned = "Shipped", None, None
+        elif returns and returned &lt; END:
+            status = "Returned"
+        else:
+            status, returned = "Complete", None
+        oid = len(orders) + 1
+        orders.append(dict(order_id=oid, user_id=uid, status=status, gender=gender, created_at=created,
+                           returned_at=returned, shipped_at=shipped, delivered_at=delivered, num_of_item=n_items))
+        bought = [rng.choice(products) for _ in range(n_items)]
+        for prod in bought:
+            inv_id = len(inventory) + 1
+            inventory.append(dict(id=inv_id, product_id=prod["id"],
+                                  created_at=max(START, created - dt.timedelta(days=rng.uniform(1, 90))),
+                                  sold_at=None if cancelled else created, cost=prod["cost"],
+                                  product_category=prod["category"], product_name=prod["name"],
+                                  product_brand=prod["brand"], product_retail_price=prod["retail_price"],
+                                  product_department=prod["department"], product_sku=prod["sku"],
+                                  product_distribution_center_id=prod["distribution_center_id"]))
+            items.append(dict(id=len(items) + 1, order_id=oid, user_id=uid, product_id=prod["id"],
+                              inventory_item_id=inv_id, status=status, created_at=created, shipped_at=shipped,
+                              delivered_at=delivered, returned_at=returned, sale_price=prod["retail_price"]))
+        session(user, created, "cancel" if cancelled else "purchase", bought[0])
+
+    for _ in range(rng.randint(0, 3)):  <span class="c"># visits that end without buying</span>
+        session(user, between(user["created_at"], END - dt.timedelta(minutes=1)), "browse", rng.choice(products))
+
+for _ in range(args.users // 2):  <span class="c"># anonymous visitors have no user_id</span>
+    session(None, at(rng.random() * SPAN), "browse", rng.choice(products))
+
+for _ in range(len(items) // 3):  <span class="c"># stock that has not sold yet</span>
+    prod = rng.choice(products)
+    inventory.append(dict(id=len(inventory) + 1, product_id=prod["id"], created_at=at(rng.random() * SPAN),
+                          sold_at=None, cost=prod["cost"], product_category=prod["category"],
+                          product_name=prod["name"], product_brand=prod["brand"],
+                          product_retail_price=prod["retail_price"], product_department=prod["department"],
+                          product_sku=prod["sku"], product_distribution_center_id=prod["distribution_center_id"]))
+
+events.sort(key=lambda e: e["created_at"])
+for i, e in enumerate(events, start=1):
+    e["id"] = i
+
+TYPES = {  <span class="c"># column types for each table, in thelook's column order</span>
+    "distribution_centers": dict(id="BIGINT", name="VARCHAR", latitude="DOUBLE", longitude="DOUBLE"),
+    "products": dict(id="BIGINT", cost="DOUBLE", category="VARCHAR", name="VARCHAR", brand="VARCHAR",
+                     retail_price="DOUBLE", department="VARCHAR", sku="VARCHAR", distribution_center_id="BIGINT"),
+    "users": dict(id="BIGINT", first_name="VARCHAR", last_name="VARCHAR", email="VARCHAR", age="BIGINT",
+                  gender="VARCHAR", state="VARCHAR", street_address="VARCHAR", postal_code="VARCHAR",
+                  city="VARCHAR", country="VARCHAR", latitude="DOUBLE", longitude="DOUBLE",
+                  traffic_source="VARCHAR", created_at="TIMESTAMP"),
+    "orders": dict(order_id="BIGINT", user_id="BIGINT", status="VARCHAR", gender="VARCHAR",
+                   created_at="TIMESTAMP", returned_at="TIMESTAMP", shipped_at="TIMESTAMP",
+                   delivered_at="TIMESTAMP", num_of_item="BIGINT"),
+    "order_items": dict(id="BIGINT", order_id="BIGINT", user_id="BIGINT", product_id="BIGINT",
+                        inventory_item_id="BIGINT", status="VARCHAR", created_at="TIMESTAMP",
+                        shipped_at="TIMESTAMP", delivered_at="TIMESTAMP", returned_at="TIMESTAMP",
+                        sale_price="DOUBLE"),
+    "inventory_items": dict(id="BIGINT", product_id="BIGINT", created_at="TIMESTAMP", sold_at="TIMESTAMP",
+                            cost="DOUBLE", product_category="VARCHAR", product_name="VARCHAR",
+                            product_brand="VARCHAR", product_retail_price="DOUBLE", product_department="VARCHAR",
+                            product_sku="VARCHAR", product_distribution_center_id="BIGINT"),
+    "events": dict(id="BIGINT", user_id="BIGINT", sequence_number="BIGINT", session_id="VARCHAR",
+                   created_at="TIMESTAMP", ip_address="VARCHAR", city="VARCHAR", state="VARCHAR",
+                   postal_code="VARCHAR", browser="VARCHAR", traffic_source="VARCHAR", uri="VARCHAR",
+                   event_type="VARCHAR"),
+}
+ROWS = {"distribution_centers": [dict(zip(TYPES["distribution_centers"], c)) for c in CENTERS],
+        "products": products, "users": users, "orders": orders, "order_items": items,
+        "inventory_items": inventory, "events": events}
+
+con = duckdb.connect()
+with tempfile.TemporaryDirectory() as tmp:
+    for table, cols in TYPES.items():
+        csv_path = pathlib.Path(tmp, f"{table}.csv")
+        with open(csv_path, "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=list(cols))
+            w.writeheader()
+            w.writerows(ROWS[table])
+        target = pathlib.Path(args.out, table)
+        target.mkdir(parents=True, exist_ok=True)
+        types = ", ".join(f"'{c}': '{t}'" for c, t in cols.items())
+        con.execute(f"copy (select * from read_csv('{csv_path.as_posix()}', header = true, columns = <span class="j">{{{types}}</span>}))"
+                    f" to '{(target / 'part-0.parquet').as_posix()}' (format parquet)")
+        print(f"{table:&lt;22}{len(ROWS[table]):&gt;10,}")
+print(f"wrote {args.out}/&lt;table&gt;/part-0.parquet, dates from {START:%Y-%m-%d} to {END:%Y-%m-%d}")</code></pre></figure>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>python scripts/generate_thelook.py</code></pre></figure>
+<figure class="code out"><figcaption><span>you should see (after a few seconds)</span></figcaption><pre><code>distribution_centers          10
+products                   1,500
+users                     10,000
+orders                    13,488
+order_items               23,250
+inventory_items           31,000
+events                   182,528
+wrote data/raw/thelook/&lt;table&gt;/part-0.parquet, dates from 2023-01-01 to 2026-12-31</code></pre></figure>
+<p class="small mute">The counts are the same on every computer. Only the last date changes: it is the day you run the script.</p>
+
+<h4 class="step" id="m3-a6"><b>A6</b> Load the raw data into dev and prod</h4>
+<p>This is the course's loader, the EL step. It writes schema <code>thelook</code>; dbt will only ever read it.</p>
 <figure class="code"><figcaption><span>scripts/load_raw_duckdb.py</span><button class="copy" type="button">Copy</button></figcaption><pre><code>"""The EL step for the DuckDB track: load Parquet folders into schema thelook.
 
 usage: python scripts/load_raw_duckdb.py dev.duckdb data/raw/thelook
@@ -590,7 +1073,84 @@ for folder in sorted(p for p in src.iterdir() if p.is_dir()):
     rows = con.execute(f"select count(*) from thelook.{folder.name}").fetchone()[0]
     print(f"{folder.name:&lt;22}{rows:&gt;12,}")
 con.close()</code></pre></figure>
-<figure class="code"><figcaption><span>scripts/make_sample.py</span><button class="copy" type="button">Copy</button></figcaption><pre><code>"""Build a small, consistent sample for CI: 2,000 customers and everything they touched."""
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>python scripts/load_raw_duckdb.py dev.duckdb data/raw/thelook
+python scripts/load_raw_duckdb.py prod.duckdb data/raw/thelook</code></pre></figure>
+<figure class="code out"><figcaption><span>you should see (twice)</span></figcaption><pre><code>distribution_centers            10
+events                     182,528
+inventory_items             31,000
+order_items                 23,250
+orders                      13,488
+products                     1,500
+users                       10,000</code></pre></figure>
+<p class="why"><code>dev.duckdb</code> is your development database. <code>prod.duckdb</code> is a local stand-in for production, so that module 6 can show how a target changes where models land. Both are files in the project folder, and both are git-ignored.</p>
+
+<h4 class="step" id="m3-a7"><b>A7</b> Create the project file and your profile</h4>
+<figure class="code"><figcaption><span>dbt_project.yml</span><button class="copy" type="button">Copy</button></figcaption><pre><code>name: thelook_dbt
+version: "1.0.0"
+profile: thelook_dbt
+require-dbt-version: ["&gt;=1.12.0", "&lt;3.0.0"]   <span class="c"># 1.12 for DuckDB, v2 for the warehouses</span>
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+snapshot-paths: ["snapshots"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+analysis-paths: ["analyses"]</code></pre></figure>
+<p>The profile holds connection details, so it lives in your home folder, never in the repository:</p>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>mkdir -p ~/.dbt
+code ~/.dbt/profiles.yml</code></pre></figure>
+<figure class="code"><figcaption><span>~/.dbt/profiles.yml</span><button class="copy" type="button">Copy</button></figcaption><pre><code>thelook_dbt:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: dev.duckdb
+      schema: dbt_jp
+      threads: 4
+    prod:
+      type: duckdb
+      path: prod.duckdb
+      schema: analytics
+      threads: 4</code></pre></figure>
+<p class="small mute">If <code>profiles.yml</code> already exists, add the <code>thelook_dbt</code> block to it. <span class="only-win">In Git Bash, <code>~</code> is <code>C:\Users\&lt;you&gt;</code>, the same folder dbt reads on Windows.</span></p>
+
+<h4 class="step" id="m3-a8"><b>A8</b> Prove that dbt can reach the data</h4>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>dbt debug</code></pre></figure>
+<figure class="code out"><figcaption><span>you should see (shortened)</span></figcaption><pre><code>Using profiles.yml file at /Users/you/.dbt/profiles.yml
+Using dbt_project.yml file at /Users/you/thelook-dbt/dbt_project.yml
+adapter type: duckdb
+adapter version: 1.12.0
+Configuration:
+  profiles.yml file [OK found and valid]
+  dbt_project.yml file [OK found and valid]
+Connection:
+  database: dev
+  schema: dbt_jp
+  path: dev.duckdb
+  Connection test: [OK connection ok]
+
+All checks passed!</code></pre></figure>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>dbt show --inline "select status, count(*) as orders from thelook.orders group by status order by orders desc"
+dbt show --target prod --inline "select count(*) as events from thelook.events"</code></pre></figure>
+<figure class="code out"><figcaption><span>you should see</span></figcaption><pre><code>| status     | orders |
+| ---------- | ------ |
+| Complete   |  10140 |
+| Cancelled  |   2076 |
+| Returned   |   1133 |
+| Shipped    |     86 |
+| Processing |     53 |
+
+| events |
+| ------ |
+| 182528 |</code></pre></figure>
+<p class="small mute">Shipped and Processing can differ by a few rows, because they depend on the day you generated the data.</p>
+
+<h4 class="step" id="m3-a9"><b>A9</b> Prepare CI: a sample and a CI profile</h4>
+<p>CI runs on GitHub's computers, which cannot see your raw data. So the repository carries a small, consistent sample (2,000 customers and everything they touched, about 1.6 MB), and a profile with no secrets in it.</p>
+<figure class="code"><figcaption><span>scripts/make_sample.py</span><button class="copy" type="button">Copy</button></figcaption><pre><code>"""Build a small, consistent sample for CI: 2,000 customers and everything they touched.
+
+usage: python scripts/make_sample.py data/raw/thelook data/sample/thelook
+"""
 import pathlib
 import sys
 
@@ -614,99 +1174,181 @@ queries = {
 for name, q in queries.items():
     (out / name).mkdir(parents=True, exist_ok=True)
     con.execute(f"copy ({q}) to '{(out / name / 'part-0.parquet').as_posix()}' (format parquet)")
+    rows = con.execute(f"select count(*) from ({q})").fetchone()[0]
+    print(f"{name:&lt;22}{rows:&gt;10,}")
 print("sample written to", out)</code></pre></figure>
-<figure class="code"><figcaption><span>~/.dbt/profiles.yml (DuckDB outputs)</span><button class="copy" type="button">Copy</button></figcaption><pre><code>thelook_dbt:
-  target: dev
+<figure class="code"><figcaption><span>ci/profiles.yml</span><button class="copy" type="button">Copy</button></figcaption><pre><code>thelook_dbt:
+  target: ci
   outputs:
-    dev:
+    ci:                                   <span class="c"># DuckDB on sample data; module 13 adds ci_bq, ci_sf, prod_bq, prod_sf</span>
       type: duckdb
-      path: dev.duckdb
-      schema: dbt_jp
-      threads: 4
-    prod:
-      type: duckdb
-      path: prod.duckdb
-      schema: analytics
+      path: ci.duckdb
+      schema: ci
       threads: 4</code></pre></figure>
-<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>python scripts/load_raw_duckdb.py dev.duckdb data/raw/thelook
-dbt debug</code></pre></figure>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>python scripts/make_sample.py data/raw/thelook data/sample/thelook
+python scripts/load_raw_duckdb.py ci.duckdb data/sample/thelook
+dbt debug --profiles-dir ci --target ci</code></pre></figure>
+<figure class="code out"><figcaption><span>you should see</span></figcaption><pre><code>users                      2,000
+orders                     2,678
+order_items                4,730
+events                    31,930
+products                   1,500
+inventory_items            4,730
+distribution_centers          10
+sample written to data/sample/thelook
+...
+  Connection test: [OK connection ok]
 
-<h3>Step 3: BigQuery track</h3>
-<ol>
- <li>Create project <code>jp-dbt-lab</code>, enable the BigQuery API, enable billing and set a budget alert. The sandbox (no billing) blocks the MERGE statements that incremental models and snapshots need. The monthly free tier (1 TiB of queries, 10 GiB of storage) covers the course.</li>
- <li>Use location <code>US</code> everywhere: thelook lives there, and BigQuery cannot query across locations.</li>
+All checks passed!</code></pre></figure>
+<p class="why">You just ran exactly what CI will run in module 13. <code>data/sample</code> is committed; <code>data/raw</code> is not.</p>
+
+<h4 class="step" id="m3-a10"><b>A10</b> Add the guardrails: owners, PR template, pre-commit</h4>
+<p>Replace <code>your-github-user</code> with your GitHub user name.</p>
+<figure class="code"><figcaption><span>.github/CODEOWNERS</span><button class="copy" type="button">Copy</button></figcaption><pre><code>*                 @your-github-user
+/models/marts/    @your-github-user
+/.github/         @your-github-user</code></pre></figure>
+<figure class="code"><figcaption><span>.github/pull_request_template.md</span><button class="copy" type="button">Copy</button></figcaption><pre><code>## What changed
+
+## Why
+
+## How I tested
+- [ ] `dbt build -s state:modified+` passes in dev
+- [ ] New or changed models have descriptions and tests
+- [ ] Compiled SQL reviewed for changed models
+
+## Impact
+Models, exposures or dashboards affected, and expected row-count changes:</code></pre></figure>
+<figure class="code"><figcaption><span>.pre-commit-config.yaml</span><button class="copy" type="button">Copy</button></figcaption><pre><code>repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-yaml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: check-added-large-files
+        args: ["--maxkb=2000"]
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+  - repo: https://github.com/sqlfluff/sqlfluff
+    rev: 4.6.1
+    hooks:
+      - id: sqlfluff-lint
+        additional_dependencies:
+          ["sqlfluff-templater-dbt==4.6.1", "dbt-core==1.12.8", "dbt-duckdb==1.12.0", "duckdb==2.0.1"]</code></pre></figure>
+<figure class="code"><figcaption><span>.sqlfluff</span><button class="copy" type="button">Copy</button></figcaption><pre><code>[sqlfluff]
+templater = dbt
+dialect = duckdb
+max_line_length = 110
+
+[sqlfluff:templater:dbt]
+project_dir = .
+profiles_dir = ci
+target = ci
+
+[sqlfluff:rules:capitalisation.keywords]
+capitalisation_policy = lower</code></pre></figure>
+<p>pre-commit runs these checks on every commit: valid YAML, clean whitespace, no big files, no secrets (gitleaks) and SQL style (SQLFluff, which compiles your models with dbt against the CI profile).</p>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>python -m pip install pre-commit==4.7.0
+pre-commit install
+git add .
+pre-commit run --all-files</code></pre></figure>
+<figure class="code out"><figcaption><span>you should see (the first run takes a few minutes)</span></figcaption><pre><code>check yaml...............................................................Passed
+fix end of files.........................................................Passed
+trim trailing whitespace.................................................Passed
+check for added large files..............................................Passed
+Detect hardcoded secrets.................................................Passed
+sqlfluff-lint........................................(no files to check)Skipped</code></pre></figure>
+<p class="small mute">The first run downloads Go to build gitleaks and installs SQLFluff with dbt; later runs take seconds. If a hook reports <code>Failed</code> with <code>files were modified by this hook</code>, it fixed whitespace for you: run <code>git add .</code> and the command again. <code>sqlfluff-lint</code> is skipped until module 5 adds SQL models.</p>
+<p>Now prove that a secret cannot reach GitHub. This creates a throwaway private key and tries to commit it:</p>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>openssl genrsa 2048 &gt; leak-test.txt
+git add leak-test.txt
+git commit -m "test: this commit must be blocked"</code></pre></figure>
+<figure class="code out"><figcaption><span>you should see</span></figcaption><pre><code>Detect hardcoded secrets.................................................Failed
+- hook id: gitleaks
+- exit code: 1
+...
+RuleID:      private-key
+File:        leak-test.txt
+...
+leaks found: 1</code></pre></figure>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>git restore --staged leak-test.txt
+rm leak-test.txt</code></pre></figure>
+<p class="small mute">If the commit went through instead, gitleaks is not running. Nothing has left your computer yet: undo with <code>git reset --soft HEAD~1</code>, run the two lines above, check that <code>pre-commit install</code> ran in this folder, and try again.</p>
+
+<h4 class="step" id="m3-a11"><b>A11</b> Commit, open the pull request, merge</h4>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>git add .
+git status --short</code></pre></figure>
+<figure class="code out"><figcaption><span>you should see</span></figcaption><pre><code>A  .gitattributes
+A  .github/CODEOWNERS
+A  .github/pull_request_template.md
+A  .gitignore
+A  .pre-commit-config.yaml
+A  .sqlfluff
+A  ci/profiles.yml
+A  data/sample/thelook/distribution_centers/part-0.parquet
+...
+A  data/sample/thelook/users/part-0.parquet
+A  dbt_project.yml
+A  requirements-duckdb.txt
+A  scripts/generate_thelook.py
+A  scripts/load_raw_duckdb.py
+A  scripts/make_sample.py</code></pre></figure>
+<p>Check the list before you commit. If you see <code>dev.duckdb</code>, <code>data/raw/</code>, <code>.venv-duckdb/</code> or anything with <code>profiles.yml</code> in your home folder, your <code>.gitignore</code> is missing or misspelt: fix it first.</p>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>git commit -m "chore: production-grade project scaffold"
+git push -u origin HEAD
+gh pr create --fill
+gh pr merge --squash --delete-branch
+git switch main
+git pull
+git log --oneline</code></pre></figure>
+<figure class="code out"><figcaption><span>you should see</span></figcaption><pre><code>4f1c2ab (HEAD -&gt; main, origin/main, origin/HEAD) chore: production-grade project scaffold (#1)
+9d0e7b3 Initial commit</code></pre></figure>
+
+<h4 class="step" id="m3-a12"><b>A12</b> Protect main</h4>
+<p>Create the same ruleset as in module 2, step 6, on <code>thelook-dbt</code>: restrict deletions, require linear history, require a pull request (0 approvals while you work alone), block force pushes. In module 13 you add <b>Require status checks to pass</b>, so nothing merges until CI is green.</p>
+
+<div class="lab"><h4>Checkpoint: Part A is done when</h4>
+<ul class="ck">
+ <li><label><input type="checkbox" data-ck="m3a1"><span><code>dbt --version</code> shows 1.12.8 with the duckdb plugin</span></label></li>
+ <li><label><input type="checkbox" data-ck="m3a2"><span><code>dbt debug</code> passes for dev, and for ci with <code>--profiles-dir ci</code></span></label></li>
+ <li><label><input type="checkbox" data-ck="m3a3"><span><code>dbt show</code> returns order counts from dev and an event count from prod</span></label></li>
+ <li><label><input type="checkbox" data-ck="m3a4"><span>pre-commit blocked the throwaway key</span></label></li>
+ <li><label><input type="checkbox" data-ck="m3a5"><span><code>main</code> holds the scaffold commit and is protected; no .duckdb file or <code>data/raw</code> is on GitHub</span></label></li>
+</ul></div>
+
+<div class="scroll"><table class="stack">
+<thead><tr><th>If you see</th><th>It means</th><th>Fix</th></tr></thead>
+<tbody>
+<tr><td><code>dbt: command not found</code></td><td>The virtual environment is not active in this terminal</td><td>Run the <code>source …activate</code> line from A4</td></tr>
+<tr><td><code>py: command not found</code> (Windows)</td><td>Git Bash was open before Python was installed</td><td>Close and reopen Git Bash</td></tr>
+<tr><td><code>Could not find profile named 'thelook_dbt'</code></td><td>profiles.yml is missing, in another folder, or named differently</td><td><code>dbt debug</code> prints the folder it read; the top key must be <code>thelook_dbt</code></td></tr>
+<tr><td><code>Catalog Error: Table with name orders does not exist</code></td><td>Raw data is not loaded into that .duckdb file</td><td>Run A6 again for that file (dev, prod or ci)</td></tr>
+<tr><td><code>Could not set lock on file "dev.duckdb"</code></td><td>DBeaver or a Python shell has the file open</td><td>Close it and run again</td></tr>
+<tr><td><code>files were modified by this hook</code></td><td>pre-commit fixed whitespace or a final newline</td><td><code>git add .</code> and commit again</td></tr>
+<tr><td><code>push declined due to repository rule violations</code></td><td>You pushed to <code>main</code></td><td>Work on a branch and open a pull request</td></tr>
+</tbody></table></div>
+
+<h3 class="part" id="m3b">Part B: Snowflake</h3>
+<p>Do this on the weekend of week 2. The trial lasts 30 days or until its $400 of free usage is spent, whichever comes first; after that the account is suspended unless you add a payment method. Started at the end of week 2, it covers the Snowflake labs through module 14. Open a new terminal in the project folder and pull the latest <code>main</code> first.</p>
+
+<h4 class="step" id="m3-b1"><b>B1</b> Start the trial</h4>
+<ol class="web">
+ <li>Sign up at <a href="https://signup.snowflake.com/">signup.snowflake.com</a>. No card is needed.</li>
+ <li>Choose <b>Enterprise</b> edition, any cloud, and a region near you.</li>
+ <li>Activate the account from the email, set your password and log in to Snowsight, the web interface.</li>
 </ol>
-<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>gcloud auth login
-gcloud auth application-default login           <span class="c"># your dev identity for dbt</span>
-gcloud config set project jp-dbt-lab
-bq mk --location=US --dataset jp-dbt-lab:thelook
-gcloud storage buckets create gs://jp-dbt-lab-raw --location=US</code></pre></figure>
-<figure class="code"><figcaption><span>BigQuery console: the EL step (copy public data into your raw dataset)</span><button class="copy" type="button">Copy</button></figcaption><pre><code>for t in (
-  select table_name
-  from `bigquery-public-data.thelook_ecommerce.INFORMATION_SCHEMA.TABLES`
-) do
-  execute immediate format(
-    "create or replace table `jp-dbt-lab.thelook.%s` as select * from `bigquery-public-data.thelook_ecommerce.%s`",
-    t.table_name, t.table_name);
-end for;</code></pre></figure>
-<figure class="code"><figcaption><span>BigQuery console: export Parquet for the DuckDB and Snowflake tracks</span><button class="copy" type="button">Copy</button></figcaption><pre><code>for t in (
-  select table_name from `jp-dbt-lab.thelook.INFORMATION_SCHEMA.TABLES`
-) do
-  execute immediate format("""
-    export data options (
-      uri = 'gs://jp-dbt-lab-raw/thelook/%s/*.parquet',
-      format = 'PARQUET',
-      overwrite = true
-    ) as select * from `jp-dbt-lab.thelook.%s`""",
-    t.table_name, t.table_name);
-end for;
-<span class="c">-- if a table fails on a GEOGRAPHY column, export it alone with select * except (that_column)</span></code></pre></figure>
-<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>mkdir -p data/raw
-gcloud storage cp -r gs://jp-dbt-lab-raw/thelook data/raw/
-python scripts/make_sample.py data/raw/thelook data/sample/thelook   <span class="c"># commit data/sample</span></code></pre></figure>
-<p>Now the machine identities. Two service accounts, and keyless GitHub authentication through Workload Identity Federation, so no JSON key ever exists.</p>
-<figure class="code"><figcaption><span>terminal: service accounts and least privilege</span><button class="copy" type="button">Copy</button></figcaption><pre><code>PROJECT=jp-dbt-lab
-for SA in dbt-ci dbt-prod; do
-  gcloud iam service-accounts create $SA --display-name "$SA"
-  for ROLE in roles/bigquery.jobUser roles/bigquery.dataEditor; do
-    gcloud projects add-iam-policy-binding $PROJECT \
-      --member "serviceAccount:$SA@$PROJECT.iam.gserviceaccount.com" --role $ROLE
-  done
-done
-<span class="c"># Enterprise variant: grant dataEditor per dataset, and dataViewer only on raw.</span></code></pre></figure>
-<figure class="code"><figcaption><span>terminal: keyless auth from GitHub Actions (Workload Identity Federation)</span><button class="copy" type="button">Copy</button></figcaption><pre><code>PROJECT=jp-dbt-lab
-PROJECT_NUMBER=$(gcloud projects describe $PROJECT --format='value(projectNumber)')
-REPO=your-github-user/thelook-dbt
 
-gcloud iam workload-identity-pools create github --location=global
-gcloud iam workload-identity-pools providers create-oidc github-oidc \
-  --location=global --workload-identity-pool=github \
-  --issuer-uri="https://token.actions.githubusercontent.com" \
-  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository" \
-  --attribute-condition="assertion.repository=='$REPO'"
-
-for SA in dbt-ci dbt-prod; do
-  gcloud iam service-accounts add-iam-policy-binding $SA@$PROJECT.iam.gserviceaccount.com \
-    --role roles/iam.workloadIdentityUser \
-    --member "principalSet://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/attribute.repository/$REPO"
-done</code></pre></figure>
-<figure class="code"><figcaption><span>~/.dbt/profiles.yml (BigQuery dev output)</span><button class="copy" type="button">Copy</button></figcaption><pre><code>    dev_bq:
-      type: bigquery
-      method: oauth                      <span class="c"># your gcloud application-default login</span>
-      project: jp-dbt-lab
-      dataset: dbt_jp
-      location: US
-      threads: 4
-      job_execution_timeout_seconds: 300
-      maximum_bytes_billed: 20000000000  <span class="c"># 20 GB safety cap per query</span></code></pre></figure>
-
-<h3>Step 4: Snowflake track</h3>
-<p>Start the 30-day trial (Enterprise edition, any region) when you reach week 6, so the credits last through the CI/CD and capstone work. Then run this once as ACCOUNTADMIN in a worksheet:</p>
+<h4 class="step" id="m3-b2"><b>B2</b> Create roles, warehouses and databases</h4>
+<p>In Snowsight, open a new SQL worksheet, check that the role at the top is <code>ACCOUNTADMIN</code>, paste this script and choose <b>Run All</b>.</p>
 <figure class="code"><figcaption><span>Snowflake worksheet: roles, warehouses, databases</span><button class="copy" type="button">Copy</button></figcaption><pre><code>use role securityadmin;
 create role if not exists loader;
 create role if not exists transformer;
 create role if not exists reporter;
-grant role loader, transformer, reporter to role sysadmin;
+grant role loader      to role sysadmin;
+grant role transformer to role sysadmin;
+grant role reporter    to role sysadmin;
 
 use role sysadmin;
 create warehouse if not exists loading_wh      warehouse_size = xsmall auto_suspend = 60 auto_resume = true initially_suspended = true;
@@ -736,33 +1378,109 @@ grant all on database analytics_dev to role transformer;
 grant usage on database analytics to role reporter;
 grant usage on future schemas in database analytics to role reporter;
 grant select on future tables in database analytics to role reporter;
-grant select on future views  in database analytics to role reporter;</code></pre></figure>
-<figure class="code"><figcaption><span>terminal: encrypted key pairs (PKCS#8, AES-256)</span><button class="copy" type="button">Copy</button></figcaption><pre><code>mkdir -p ~/.ssh/snowflake &amp;&amp; cd ~/.ssh/snowflake
+grant select on future views  in database analytics to role reporter;
+
+<span class="c">-- the two values you need in B5</span>
+select current_user() as login_name,
+       current_organization_name() || '-' || current_account_name() as account_identifier;</code></pre></figure>
+<p>Every statement reports success, and the last one returns your login name and an account identifier such as <code>ABCDEFG-XY12345</code>. Write both down.</p>
+<p class="why">Three roles, so each tool gets only what it needs: the loader writes raw, dbt reads raw and writes analytics, BI tools read analytics. Three extra-small warehouses that suspend after 60 seconds, so an idle warehouse costs nothing.</p>
+
+<h4 class="step" id="m3-b3"><b>B3</b> Create encrypted key pairs</h4>
+<p>dbt and the Snowflake CLI log in with a key pair instead of a password: one for you, one for the production service user. Each <code>openssl pkcs8</code> line asks for a passphrase twice, and each <code>openssl rsa</code> line asks for it again. Use a different passphrase for each key and keep both in a password manager.</p>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>mkdir -p ~/.ssh/snowflake &amp;&amp; cd ~/.ssh/snowflake
 openssl genrsa 2048 | openssl pkcs8 -topk8 -v2 aes-256-cbc -inform PEM -out jp_rsa_key.p8
 openssl rsa -in jp_rsa_key.p8 -pubout -out jp_rsa_key.pub
 openssl genrsa 2048 | openssl pkcs8 -topk8 -v2 aes-256-cbc -inform PEM -out dbt_prod_rsa_key.p8
-openssl rsa -in dbt_prod_rsa_key.p8 -pubout -out dbt_prod_rsa_key.pub</code></pre></figure>
+openssl rsa -in dbt_prod_rsa_key.p8 -pubout -out dbt_prod_rsa_key.pub
+
+<span class="c"># print each public key on one line, ready to paste into Snowflake</span>
+grep -v "PUBLIC KEY" jp_rsa_key.pub | tr -d '\n'; echo
+grep -v "PUBLIC KEY" dbt_prod_rsa_key.pub | tr -d '\n'; echo
+cd -</code></pre></figure>
+<p>The last two commands each print one long line starting with <code>MIIBIjANBgkqh</code>. The <code>.p8</code> files are your private keys: they never leave your computer and never go into the repository.</p>
+
+<h4 class="step" id="m3-b4"><b>B4</b> Give the public keys to Snowflake</h4>
+<p>Back in the worksheet, paste your public key line and the service user's line where shown, and replace <code>your_login_name</code>:</p>
 <figure class="code"><figcaption><span>Snowflake worksheet: users</span><button class="copy" type="button">Copy</button></figcaption><pre><code>use role securityadmin;
-<span class="c">-- paste each public key body without the BEGIN/END lines</span>
-alter user &lt;your_login_name&gt; set rsa_public_key = 'MIIBIjANBgkqh...';
-grant role loader, transformer to user &lt;your_login_name&gt;;
+alter user your_login_name set rsa_public_key = 'MIIBIjANBgkqh...your key...';
+grant role loader      to user your_login_name;
+grant role transformer to user your_login_name;
 
 create user if not exists dbt_prod
   type = service
   default_role = transformer
   default_warehouse = transforming_wh
-  rsa_public_key = 'MIIBIjANBgkqh...';
-grant role transformer to user dbt_prod;</code></pre></figure>
-<p>Load the same Parquet files with the Snowflake CLI (<code>pip install snowflake-cli</code>, then <code>snow connection add</code> using your key pair):</p>
-<figure class="code"><figcaption><span>terminal: the EL step on Snowflake</span><button class="copy" type="button">Copy</button></figcaption><pre><code>snow sql --role loader --warehouse loading_wh -q "
+  rsa_public_key = 'MIIBIjANBgkqh...dbt_prod key...';
+grant role transformer to user dbt_prod;
+
+desc user your_login_name;</code></pre></figure>
+<p>In the <code>desc user</code> result, the row <code>RSA_PUBLIC_KEY_FP</code> now has a value starting with <code>SHA256:</code>. <code>dbt_prod</code> is a service user: it cannot log in with a password at all. CI uses it in module 13.</p>
+
+<h4 class="step" id="m3-b5"><b>B5</b> Keep the connection settings out of Git</h4>
+<p>Create <code>.env.snowflake</code> in the project folder. It is git-ignored by the <code>.env.*</code> line in A3.</p>
+<figure class="code only-unix"><figcaption><span>.env.snowflake</span><button class="copy" type="button">Copy</button></figcaption><pre><code>SNOWFLAKE_ACCOUNT=ABCDEFG-XY12345
+SNOWFLAKE_USER=YOUR_LOGIN_NAME
+SNOWFLAKE_PRIVATE_KEY_PATH="$HOME/.ssh/snowflake/jp_rsa_key.p8"
+SNOWFLAKE_PRIVATE_KEY_PASSPHRASE='your passphrase'
+PRIVATE_KEY_PASSPHRASE="$SNOWFLAKE_PRIVATE_KEY_PASSPHRASE"   <span class="c"># the name the Snowflake CLI reads</span>
+DBT_RAW_DATABASE=RAW</code></pre></figure>
+<figure class="code only-win"><figcaption><span>.env.snowflake</span><button class="copy" type="button">Copy</button></figcaption><pre><code>SNOWFLAKE_ACCOUNT=ABCDEFG-XY12345
+SNOWFLAKE_USER=YOUR_LOGIN_NAME
+SNOWFLAKE_PRIVATE_KEY_PATH="C:/Users/you/.ssh/snowflake/jp_rsa_key.p8"   <span class="c"># a Windows path, with forward slashes</span>
+SNOWFLAKE_PRIVATE_KEY_PASSPHRASE='your passphrase'
+PRIVATE_KEY_PASSPHRASE="$SNOWFLAKE_PRIVATE_KEY_PASSPHRASE"   <span class="c"># the name the Snowflake CLI reads</span>
+DBT_RAW_DATABASE=RAW</code></pre></figure>
+<p>Also create <code>.env.example</code>, which <i>is</i> committed, so the next developer knows which settings exist:</p>
+<figure class="code"><figcaption><span>.env.example</span><button class="copy" type="button">Copy</button></figcaption><pre><code><span class="c"># copy to .env.snowflake (git-ignored), fill in, then: set -a; source .env.snowflake; set +a</span>
+SNOWFLAKE_ACCOUNT=ORGNAME-ACCOUNTNAME
+SNOWFLAKE_USER=YOUR_LOGIN_NAME
+SNOWFLAKE_PRIVATE_KEY_PATH="/path/to/.ssh/snowflake/jp_rsa_key.p8"
+SNOWFLAKE_PRIVATE_KEY_PASSPHRASE=''
+PRIVATE_KEY_PASSPHRASE="$SNOWFLAKE_PRIVATE_KEY_PASSPHRASE"
+DBT_RAW_DATABASE=RAW</code></pre></figure>
+<figure class="code"><figcaption><span>terminal: load the settings into this terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>set -a; source .env.snowflake; set +a
+echo "$SNOWFLAKE_ACCOUNT ${#SNOWFLAKE_PRIVATE_KEY_PASSPHRASE}"</code></pre></figure>
+<p>It prints your account identifier and the passphrase's length (not the passphrase itself). Keep this terminal for Snowflake only: <code>DBT_RAW_DATABASE=RAW</code> tells the sources in module 5 that raw data lives in another database, which is true on Snowflake and wrong on DuckDB.</p>
+
+<h4 class="step" id="m3-b6"><b>B6</b> Install dbt v2 and the Snowflake CLI</h4>
+<figure class="code"><figcaption><span>requirements.txt</span><button class="copy" type="button">Copy</button></figcaption><pre><code>dbt==2.0.20</code></pre></figure>
+<figure class="code only-unix"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>python3.12 -m venv .venv-v2
+source .venv-v2/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python -m pip install snowflake-cli==3.36.0
+dbt --version
+snow --version</code></pre></figure>
+<figure class="code only-win"><figcaption><span>Git Bash</span><button class="copy" type="button">Copy</button></figcaption><pre><code>py -3.12 -m venv .venv-v2
+source .venv-v2/Scripts/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python -m pip install snowflake-cli==3.36.0
+dbt --version
+snow --version</code></pre></figure>
+<p><code>dbt --version</code> reports a 2.0 version and <code>snow --version</code> prints <code>Snowflake CLI version: 3.36.0</code>. <code>dbt==2.0.20</code> was the latest release when this was written; <code>pip index versions dbt</code> shows newer ones. The Snowflake CLI stays out of <code>requirements.txt</code> because it is a loading tool, not something dbt or CI needs.</p>
+<p class="small mute">Installing dbt v2 downloads its engine from <code>public.cdn.getdbt.com</code>. If a company network blocks that, the install fails; use a home network or ask IT to allow it.</p>
+
+<h4 class="step" id="m3-b7"><b>B7</b> Load the raw data into Snowflake</h4>
+<p>Register a Snowflake CLI connection that uses your key and the loader role, then test it:</p>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>snow connection add --connection-name course --default --no-interactive \
+  --account "$SNOWFLAKE_ACCOUNT" --user "$SNOWFLAKE_USER" \
+  --authenticator SNOWFLAKE_JWT --private-key-file "$SNOWFLAKE_PRIVATE_KEY_PATH" \
+  --role loader --warehouse loading_wh
+snow connection test</code></pre></figure>
+<p>The test prints a table of connection details; the last row is <code>Status | OK</code>. Now upload the Parquet files from A5 and create one table per folder:</p>
+<figure class="code"><figcaption><span>terminal: the EL step on Snowflake</span><button class="copy" type="button">Copy</button></figcaption><pre><code>HERE=$(pwd -W 2&gt;/dev/null || pwd)     <span class="c"># Git Bash on Windows needs a C:/... path</span>
+snow sql -q "
   create file format if not exists raw.thelook.parquet_fmt type = parquet;
-  create stage if not exists raw.thelook.landing file_format = raw.thelook.parquet_fmt;"
+  create stage if not exists raw.thelook.landing file_format = (format_name = 'raw.thelook.parquet_fmt');"
 
 for t in orders order_items products users events inventory_items distribution_centers; do
-  snow sql --role loader --warehouse loading_wh -q "
-    put 'file://$PWD/data/raw/thelook/$t/*.parquet' @raw.thelook.landing/$t/ auto_compress = false;
+  snow sql -q "
+    put 'file://$HERE/data/raw/thelook/$t/*.parquet' @raw.thelook.landing/$t/ auto_compress = false overwrite = true;
     create or replace table raw.thelook.$t using template (
-      select array_agg(object_construct(*)) from table(infer_schema(
+      select array_agg(object_construct(*)) within group (order by order_id)
+      from table(infer_schema(
         location =&gt; '@raw.thelook.landing/$t/',
         file_format =&gt; 'raw.thelook.parquet_fmt',
         ignore_case =&gt; true)));
@@ -770,9 +1488,29 @@ for t in orders order_items products users events inventory_items distribution_c
       file_format = (format_name = 'raw.thelook.parquet_fmt')
       match_by_column_name = case_insensitive;"
 done</code></pre></figure>
-<figure class="code"><figcaption><span>~/.dbt/profiles.yml (Snowflake dev output)</span><button class="copy" type="button">Copy</button></figcaption><pre><code>    dev_sf:
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>snow sql -q "select 'orders' as tbl, count(*) as n from raw.thelook.orders
+             union all select 'events', count(*) from raw.thelook.events"</code></pre></figure>
+<p>Expect 13,488 orders and 182,528 events: the same numbers as DuckDB, because it is the same data. If you regenerate the data later, run this step again.</p>
+<p class="why"><code>infer_schema</code> reads the column names and types from the Parquet files, so you write no DDL. <code>within group (order by order_id)</code> keeps the columns in the files' order.</p>
+
+<h4 class="step" id="m3-b8"><b>B8</b> Connect dbt to Snowflake</h4>
+<p>Replace <code>~/.dbt/profiles.yml</code> with this version. It keeps the DuckDB outputs and adds <code>dev_sf</code>; the values come from the environment variables you loaded in B5.</p>
+<figure class="code"><figcaption><span>~/.dbt/profiles.yml</span><button class="copy" type="button">Copy</button></figcaption><pre><code>thelook_dbt:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: dev.duckdb
+      schema: dbt_jp
+      threads: 4
+    prod:
+      type: duckdb
+      path: prod.duckdb
+      schema: analytics
+      threads: 4
+    dev_sf:                                  <span class="c"># added in Part B</span>
       type: snowflake
-      account: "<span class="j">{{ env_var('SNOWFLAKE_ACCOUNT') }}</span>"          <span class="c"># orgname-accountname</span>
+      account: "<span class="j">{{ env_var('SNOWFLAKE_ACCOUNT') }}</span>"
       user: "<span class="j">{{ env_var('SNOWFLAKE_USER') }}</span>"
       private_key_path: "<span class="j">{{ env_var('SNOWFLAKE_PRIVATE_KEY_PATH') }}</span>"
       private_key_passphrase: "<span class="j">{{ env_var('SNOWFLAKE_PRIVATE_KEY_PASSPHRASE') }}</span>"
@@ -782,35 +1520,156 @@ done</code></pre></figure>
       schema: dbt_jp
       threads: 8
       query_tag: dbt_dev</code></pre></figure>
-<p>Put those variables, plus <code>DBT_RAW_DATABASE=RAW</code>, in a git-ignored <code>.env</code> file and load it in your shell. Snowflake is retiring password logins for dbt connections, so key pairs (or SSO) are the professional default.</p>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>dbt debug --target dev_sf</code></pre></figure>
+<p>It ends with <code>All checks passed!</code>. dbt now builds your dev models in <code>ANALYTICS_DEV.DBT_JP_*</code> as the <code>transformer</code> role, and reads raw data it can never change.</p>
 
-<h3>Step 5: pin, verify, commit</h3>
-<figure class="code"><figcaption><span>dbt_project.yml (top)</span><button class="copy" type="button">Copy</button></figcaption><pre><code>name: thelook_dbt
-version: "1.0.0"
-profile: thelook_dbt
-require-dbt-version: ["&gt;=1.12.0", "&lt;3.0.0"]   <span class="c"># 1.12 for DuckDB, v2 for the warehouses</span></code></pre></figure>
-<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>dbt deps                       <span class="c"># writes package-lock.yml: commit it</span>
-dbt debug --target dev         <span class="c"># DuckDB</span>
-dbt debug --target dev_bq      <span class="c"># BigQuery</span>
-dbt debug --target dev_sf      <span class="c"># Snowflake</span>
-git switch -c chore/scaffold
-git add . &amp;&amp; git commit -m "chore: production-grade project scaffold"
-git push -u origin HEAD &amp;&amp; gh pr create --fill</code></pre></figure>
+<h4 class="step" id="m3-b9"><b>B9</b> Commit what is safe to share</h4>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>git switch -c chore/snowflake-setup
+git add requirements.txt .env.example
+git status --short                     <span class="c"># two files; never .env.snowflake or a .p8 key</span>
+git commit -m "chore: add dbt v2 requirements and Snowflake settings template"
+git push -u origin HEAD
+gh pr create --fill
+gh pr merge --squash --delete-branch
+git switch main
+git pull</code></pre></figure>
+
+<div class="lab"><h4>Checkpoint: Part B is done when</h4>
+<ul class="ck">
+ <li><label><input type="checkbox" data-ck="m3b1"><span><code>snow connection test</code> shows Status OK with your key pair</span></label></li>
+ <li><label><input type="checkbox" data-ck="m3b2"><span><code>RAW.THELOOK</code> holds seven tables with the same counts as DuckDB</span></label></li>
+ <li><label><input type="checkbox" data-ck="m3b3"><span><code>dbt debug --target dev_sf</code> passes</span></label></li>
+ <li><label><input type="checkbox" data-ck="m3b4"><span>The <code>dbt_prod</code> service user exists with its own key</span></label></li>
+ <li><label><input type="checkbox" data-ck="m3b5"><span><code>requirements.txt</code> and <code>.env.example</code> are on <code>main</code>; no key or <code>.env.snowflake</code> is</span></label></li>
+</ul></div>
+
+<div class="scroll"><table class="stack">
+<thead><tr><th>If you see</th><th>It means</th><th>Fix</th></tr></thead>
+<tbody>
+<tr><td><code>JWT token is invalid</code></td><td>The public key on the user does not match your private key, or the user name is wrong</td><td>Paste the line from B3 again in B4; check <code>SNOWFLAKE_USER</code> is your login name</td></tr>
+<tr><td><code>Bad decrypt</code> or a passphrase error</td><td>The passphrase variable is empty or wrong in this terminal</td><td>Load <code>.env.snowflake</code> again (B5); check the length it prints</td></tr>
+<tr><td><code>Object 'RAW.THELOOK…' does not exist or not authorized</code></td><td>Wrong role, or a grant is missing</td><td>Run B2 again as ACCOUNTADMIN; <code>show grants to role transformer</code></td></tr>
+<tr><td>A connection timeout or <code>404</code></td><td>The account identifier is wrong</td><td>Use the value from the last query in B2, in the form <code>ORGNAME-ACCOUNTNAME</code></td></tr>
+<tr><td><code>File doesn't exist</code> on <code>put</code></td><td>The path in <code>HERE</code> is wrong, or A5 was not run</td><td>Run B7 from the project folder; <code>echo $HERE</code> should show it</td></tr>
+<tr><td>A DuckDB run fails on database <code>RAW</code></td><td><code>DBT_RAW_DATABASE</code> is still set in that terminal</td><td>Use a separate terminal for DuckDB, or <code>unset DBT_RAW_DATABASE</code></td></tr>
+</tbody></table></div>
+
+<h3 class="part" id="m3c">Part C: BigQuery</h3>
+<p>Do this on the weekend of week 3. The monthly free tier (1 TiB of queries, 10 GiB of storage) covers the course, but billing must be switched on: the free sandbox blocks the <code>MERGE</code> statements that incremental models and snapshots need. Use location <code>US</code> everywhere: Google's thelook dataset lives there, and BigQuery cannot query across locations.</p>
+
+<h4 class="step" id="m3-c1"><b>C1</b> Create the project, billing and a budget</h4>
+<ol class="web">
+ <li>In <a href="https://console.cloud.google.com/">console.cloud.google.com</a>, open the project picker, choose <b>New project</b> and name it <code>jp-dbt-lab</code>. Project IDs are global: if it is taken, add a suffix such as <code>jp-dbt-lab-4821</code>, and use your ID wherever this course says <code>jp-dbt-lab</code>.</li>
+ <li><b>Billing</b>: link a billing account to the project.</li>
+ <li><b>Billing</b>, <b>Budgets &amp; alerts</b>, <b>Create budget</b>: 5 US dollars for this project, with alerts at 50, 90 and 100 percent.</li>
+ <li>Open <b>BigQuery</b> once, so the console finishes setting up the project.</li>
+</ol>
+
+<h4 class="step" id="m3-c2"><b>C2</b> Install the Google Cloud CLI and log in</h4>
+<p>Install it with the installer for your system from <a href="https://cloud.google.com/sdk/docs/install">cloud.google.com/sdk/docs/install</a>. <span class="only-win">Keep the option that adds it to your PATH, then reopen Git Bash.</span></p>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>gcloud auth login                               <span class="c"># you, for gcloud and bq commands</span>
+gcloud auth application-default login           <span class="c"># you, for dbt</span>
+gcloud config set project jp-dbt-lab
+gcloud auth application-default set-quota-project jp-dbt-lab
+gcloud config list</code></pre></figure>
+<p>Both logins open the browser. <code>gcloud config list</code> shows your Google account and <code>project = jp-dbt-lab</code>.</p>
+
+<h4 class="step" id="m3-c3"><b>C3</b> Copy thelook into your raw dataset</h4>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>bq mk --location=US --dataset jp-dbt-lab:thelook</code></pre></figure>
+<p>Then, in the BigQuery console, run this script. It copies every table of Google's public thelook dataset into your <code>thelook</code> dataset: the EL step on BigQuery.</p>
+<figure class="code"><figcaption><span>BigQuery console: the EL step</span><button class="copy" type="button">Copy</button></figcaption><pre><code>for t in (
+  select table_name
+  from `bigquery-public-data.thelook_ecommerce.INFORMATION_SCHEMA.TABLES`
+) do
+  execute immediate format(
+    "create or replace table `jp-dbt-lab.thelook.%s` as select * from `bigquery-public-data.thelook_ecommerce.%s`",
+    t.table_name, t.table_name);
+end for;</code></pre></figure>
+<figure class="code"><figcaption><span>BigQuery console: check</span><button class="copy" type="button">Copy</button></figcaption><pre><code>select table_id, row_count
+from `jp-dbt-lab.thelook.__TABLES__`
+order by table_id;</code></pre></figure>
+<p>Seven tables. The counts are much larger than on DuckDB and Snowflake: this is Google's full simulated shop, refreshed daily. The column names are the same, so the same dbt models run on all three engines.</p>
+
+<h4 class="step" id="m3-c4"><b>C4</b> Connect dbt to BigQuery</h4>
+<p>Open a new terminal in the project folder, without <code>.env.snowflake</code> loaded (raw data on BigQuery lives in the same project, so <code>DBT_RAW_DATABASE</code> must not be set), and activate <code>.venv-v2</code>. Then add <code>dev_bq</code> to your profile:</p>
+<figure class="code"><figcaption><span>~/.dbt/profiles.yml (add under outputs, after dev_sf)</span><button class="copy" type="button">Copy</button></figcaption><pre><code>    dev_bq:                                  <span class="c"># added in Part C</span>
+      type: bigquery
+      method: oauth                          <span class="c"># your application-default login from C2</span>
+      project: jp-dbt-lab
+      dataset: dbt_jp
+      location: US
+      threads: 4
+      job_execution_timeout_seconds: 300
+      maximum_bytes_billed: 20000000000      <span class="c"># 20 GB safety cap per query</span></code></pre></figure>
+<figure class="code"><figcaption><span>terminal</span><button class="copy" type="button">Copy</button></figcaption><pre><code>dbt debug --target dev_bq</code></pre></figure>
+<p>It ends with <code>All checks passed!</code>.</p>
+
+<h4 class="step" id="m3-c5"><b>C5</b> Create the machine identities for CI</h4>
+<p>Module 13's GitHub workflows log in as two service accounts, <code>dbt-ci</code> and <code>dbt-prod</code>, through Workload Identity Federation: GitHub proves who it is with a short-lived token, so no key file ever exists. Set it up now while you are in the console mindset. Replace <code>your-github-user</code>.</p>
+<figure class="code"><figcaption><span>terminal: service accounts and least privilege</span><button class="copy" type="button">Copy</button></figcaption><pre><code>PROJECT=jp-dbt-lab
+gcloud services enable iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com
+for SA in dbt-ci dbt-prod; do
+  gcloud iam service-accounts create $SA --display-name "$SA"
+  for ROLE in roles/bigquery.jobUser roles/bigquery.dataEditor; do
+    gcloud projects add-iam-policy-binding $PROJECT \
+      --member "serviceAccount:$SA@$PROJECT.iam.gserviceaccount.com" --role $ROLE
+  done
+done
+<span class="c"># Enterprise variant: grant dataEditor per dataset, and dataViewer only on raw.</span></code></pre></figure>
+<figure class="code"><figcaption><span>terminal: keyless login from GitHub Actions (Workload Identity Federation)</span><button class="copy" type="button">Copy</button></figcaption><pre><code>PROJECT=jp-dbt-lab
+PROJECT_NUMBER=$(gcloud projects describe $PROJECT --format='value(projectNumber)')
+REPO=your-github-user/thelook-dbt
+
+gcloud iam workload-identity-pools create github --location=global
+gcloud iam workload-identity-pools providers create-oidc github-oidc \
+  --location=global --workload-identity-pool=github \
+  --issuer-uri="https://token.actions.githubusercontent.com" \
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository" \
+  --attribute-condition="assertion.repository=='$REPO'"
+
+for SA in dbt-ci dbt-prod; do
+  gcloud iam service-accounts add-iam-policy-binding $SA@$PROJECT.iam.gserviceaccount.com \
+    --role roles/iam.workloadIdentityUser \
+    --member "principalSet://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/attribute.repository/$REPO"
+done
+echo "PROJECT_NUMBER=$PROJECT_NUMBER"</code></pre></figure>
+<p>Write down the project number it prints: module 13's workflows need it. Nothing in Part C goes into the repository.</p>
+
+<div class="lab"><h4>Checkpoint: Part C is done when</h4>
+<ul class="ck">
+ <li><label><input type="checkbox" data-ck="m3c1"><span>The project has billing linked and a budget alert</span></label></li>
+ <li><label><input type="checkbox" data-ck="m3c2"><span>Dataset <code>thelook</code> holds seven tables in location US</span></label></li>
+ <li><label><input type="checkbox" data-ck="m3c3"><span><code>dbt debug --target dev_bq</code> passes</span></label></li>
+ <li><label><input type="checkbox" data-ck="m3c4"><span>Service accounts <code>dbt-ci</code> and <code>dbt-prod</code> exist, and the <code>github</code> identity pool trusts only your repository</span></label></li>
+</ul></div>
+
+<div class="scroll"><table class="stack">
+<thead><tr><th>If you see</th><th>It means</th><th>Fix</th></tr></thead>
+<tbody>
+<tr><td><code>Access Denied: … bigquery.jobs.create</code></td><td>dbt is using another Google account or project</td><td>Run the application-default login and set-quota-project lines from C2 again</td></tr>
+<tr><td><code>Not found: Dataset … was not found in location</code></td><td>A dataset was created outside US</td><td>Delete it and create it again with <code>--location=US</code></td></tr>
+<tr><td><code>Billing has not been enabled</code> or DML not allowed</td><td>The project is still in the sandbox</td><td>Link billing (C1)</td></tr>
+<tr><td><code>The project ID you specified is already in use</code></td><td>Project IDs are global</td><td>Add a suffix and use that ID everywhere</td></tr>
+</tbody></table></div>
+
+<h3 id="m3-which">Which terminal for which target</h3>
+<p>From now on you work in up to three terminals. In VS Code, open three and rename them (right-click, <b>Rename</b>) so you never mix them up.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Target</th><th>Activate</th><th>Also load</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td>dev, prod (DuckDB)</td><td><code>.venv-duckdb</code></td><td>Nothing; never <code>.env.snowflake</code></td><td><code>dbt build</code></td></tr>
+<tr><td>ci (DuckDB)</td><td><code>.venv-duckdb</code></td><td>Nothing</td><td><code>dbt build --profiles-dir ci --target ci</code></td></tr>
+<tr><td>dev_sf</td><td><code>.venv-v2</code></td><td><code>set -a; source .env.snowflake; set +a</code></td><td><code>dbt build --target dev_sf</code></td></tr>
+<tr><td>dev_bq</td><td><code>.venv-v2</code></td><td>Nothing (the gcloud login from C2 persists)</td><td><code>dbt build --target dev_bq</code></td></tr>
+</tbody></table></div>
+<p class="small mute">The activate line is <code class="only-unix">source .venv-duckdb/bin/activate</code><code class="only-win">source .venv-duckdb/Scripts/activate</code>, and the same with <code>.venv-v2</code>. If dbt v2 ever complains about the DuckDB outputs in your profile, move the warehouse outputs into a second profiles folder and point <code>DBT_PROFILES_DIR</code> at it in the v2 terminals.</p>
 
 <div class="client"><h4>Client angle</h4>
-<p>Clients rarely ask for this setup in the brief, but security teams ask about it the first week: who can write to production, where keys live, how changes are approved. Being able to answer with "service identities, least-privilege roles, keyless CI, protected main" wins trust fast and justifies a senior rate.</p></div>
-
-<div class="lab"><h4>Lab</h4>
-<ol>
- <li>Build the skeleton, install pre-commit hooks, and protect <code>main</code>.</li>
- <li>Finish the DuckDB track and pass <code>dbt debug</code>.</li>
- <li>In week 2, finish the BigQuery track including the export and the sample; commit <code>data/sample</code>.</li>
- <li>In week 6, finish the Snowflake track and pass <code>dbt debug --target dev_sf</code>.</li>
- <li>Try to commit a file containing a fake key such as <code>AKIA1234567890ABCDEF</code> and watch gitleaks block it.</li>
-</ol></div>
+<p>Clients rarely ask for this setup in the brief, but security teams ask about it in the first week: who can write to production, where keys live, how changes are approved. Answering with "service identities, least-privilege roles, keyless CI, protected main" wins trust fast and justifies a senior rate.</p></div>
 
 <p class="checkh">Self-check</p>
 <details><summary>Why should your laptop never build production?</summary><div><p>Production must be reproducible and audited: built from <code>main</code>, by a service identity, with logs. A laptop build uses your personal credentials, uncommitted code and whatever versions you happen to have installed.</p></div></details>
+<details><summary>Why does the repository carry a data sample but not the raw data?</summary><div><p>CI needs data it can reach without credentials, and it must be small and stable so every pull request runs the same check in seconds. Full raw data is large, changes, and on client projects is often confidential, so it stays in the warehouse.</p></div></details>
 <details><summary>What does Workload Identity Federation remove from your CI?</summary><div><p>Long-lived JSON keys. GitHub proves the workflow's identity with a short-lived OIDC token, and Google exchanges it for temporary credentials, limited to your repository by the attribute condition.</p></div></details>
 <details><summary>Why three Snowflake roles instead of one?</summary><div><p>Each tool gets only what it needs: the loader writes raw, dbt reads raw and writes analytics, BI tools read analytics. A leaked BI credential cannot change data, and a bad dbt change cannot damage raw.</p></div></details>
 <div class="modfoot" data-for="m3"></div>
@@ -2153,7 +3012,7 @@ dbt_deploy:
 
 <div class="lab"><h4>Lab</h4>
 <ol>
- <li>Add <code>ci/profiles.yml</code> and the DuckDB CI workflow. Open a pull request and watch it pass.</li>
+ <li>Replace <code>ci/profiles.yml</code> (module 3 created it with the <code>ci</code> target) with the full version above, and add the DuckDB CI workflow. Open a pull request and watch it pass.</li>
  <li>Push a commit that breaks a test. See the red check and the blocked merge. Fix it.</li>
  <li>Add the deploy workflow and merge once, so a production manifest exists. Then add the BigQuery slim CI and confirm a one-model change builds only that model and its children.</li>
  <li>Create the <code>production-approval</code> environment with yourself as reviewer and run a full refresh of <code>fct_events</code>.</li>
@@ -2877,12 +3736,12 @@ config.materialized:incremental     test_type:unit     state:modified+     resul
 <h2>Nine weeks, one hour a weekday and one long lab a week</h2>
 <p>If a week slips, move the whole plan back rather than skipping labs. The labs are what make you client-ready.</p>
 <ul class="ck">
- <li><label><input type="checkbox" data-ck="w1"><span><b>Week 1.</b> Modules 0 to 3. Weekend: repository skeleton, protected main, BigQuery export, DuckDB track running.</span></label></li>
- <li><label><input type="checkbox" data-ck="w2"><span><b>Week 2.</b> Modules 4 to 6. Weekend: BigQuery track set up; staging builds on DuckDB and BigQuery.</span></label></li>
- <li><label><input type="checkbox" data-ck="w3"><span><b>Week 3.</b> Modules 7 and 8. Weekend: tests, a custom generic test, portable macros.</span></label></li>
- <li><label><input type="checkbox" data-ck="w4"><span><b>Week 4.</b> Modules 9 and 10. Weekend: incremental and snapshot labs on both engines.</span></label></li>
+ <li><label><input type="checkbox" data-ck="w1"><span><b>Week 1.</b> Modules 0 to 3. Weekend: module 3 Part A, the course project running on DuckDB with protected main.</span></label></li>
+ <li><label><input type="checkbox" data-ck="w2"><span><b>Week 2.</b> Modules 4 to 6. Weekend: module 3 Part B, Snowflake set up (this starts the 30-day trial); staging builds on DuckDB and Snowflake.</span></label></li>
+ <li><label><input type="checkbox" data-ck="w3"><span><b>Week 3.</b> Modules 7 and 8. Weekend: module 3 Part C, BigQuery set up; tests, a custom generic test and portable macros on all three engines.</span></label></li>
+ <li><label><input type="checkbox" data-ck="w4"><span><b>Week 4.</b> Modules 9 and 10. Weekend: incremental and snapshot labs on all three engines.</span></label></li>
  <li><label><input type="checkbox" data-ck="w5"><span><b>Week 5.</b> Modules 11 and 12. Weekend: the full star schema and docs.</span></label></li>
- <li><label><input type="checkbox" data-ck="w6"><span><b>Week 6.</b> Modules 13 and 14. Weekend: all four workflows live; Snowflake trial started and loaded.</span></label></li>
+ <li><label><input type="checkbox" data-ck="w6"><span><b>Week 6.</b> Modules 13 and 14. Weekend: all four workflows live. The Snowflake trial ends about now: add a payment method if you want Snowflake for weeks 7 and 8.</span></label></li>
  <li><label><input type="checkbox" data-ck="w7"><span><b>Week 7.</b> Modules 15 and 16. Weekend: capstone checklist complete on all three engines.</span></label></li>
  <li><label><input type="checkbox" data-ck="w8"><span><b>Week 8.</b> Modules 17 and 18, migration demo, freelance launch, interview practice. Book the certification.</span></label></li>
  <li><label><input type="checkbox" data-ck="w9"><span><b>Week 9.</b> Final capstone: the on-prem lakehouse with Spark, Iceberg, MinIO, Trino and Airflow.</span></label></li>
@@ -3098,6 +3957,24 @@ function render() {
   draw();
 }
 render();
+
+/* operating-system switch for the setup labs */
+const OSKEY = 'dbt-course-os';
+let os = null;
+try { os = localStorage.getItem(OSKEY); } catch (e) {}
+if (os !== 'win' && os !== 'unix') os = /Win/i.test(navigator.userAgentData && navigator.userAgentData.platform || navigator.platform || navigator.userAgent) ? 'win' : 'unix';
+const setOs = v => {
+  os = v;
+  document.documentElement.dataset.os = v;
+  document.querySelectorAll('.osbtn').forEach(b => b.setAttribute('aria-pressed', b.dataset.osSet === v ? 'true' : 'false'));
+};
+setOs(os);
+document.addEventListener('click', e => {
+  const b = e.target.closest('.osbtn');
+  if (!b) return;
+  setOs(b.dataset.osSet);
+  try { localStorage.setItem(OSKEY, os); } catch (err) {}
+});
 
 /* highlight the section in view */
 const links = id => document.querySelectorAll('.side a[href="#' + id + '"]');
